@@ -13,6 +13,11 @@
 #endif
 
 /* Timeout for each "press a button" prompt. */
+/* Time awake after a Standby wake before sleeping again until BTN1. */
+#ifndef BRINGUP_AWAKE_MS
+#define BRINGUP_AWAKE_MS 10000U
+#endif
+
 #ifndef BRINGUP_PROMPT_TIMEOUT_MS
 #define BRINGUP_PROMPT_TIMEOUT_MS 20000U
 #endif

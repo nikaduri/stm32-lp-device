@@ -18,7 +18,7 @@
  * 10  oled           SSD1306 over SPI1 (PA7/PB3/PB4/PB5), patterns, confirm
  * 11  buttons        BTN1 (PA0, B1) and BTN2 (PA15, B2)
  * 12  buzzer         Q1 + LS1 on TIM2_CH4 (PA3), confirm by ear
- * 13  standby        (menu) Standby, wake by RTC after N s or by BTN1
+ * 13  standby        after the tests: Standby, wake by RTC after N s or by BTN1
  *
  * After the run, a status screen shows the clock, battery and charger.
  * BTN1 = enter Standby test, BTN2 = run all tests again.
@@ -410,9 +410,12 @@ static void run_all_tests(void)
   print_summary();
 }
 
-TOP_BOARD_ONLY static void standby_test(void)
+/* rtc_wake: arm the RV-3028 countdown so the board wakes by itself after
+ * BRINGUP_STANDBY_WAKE_S. Without it only BTN1 (or a reset) wakes the board. */
+static void standby_test(bool rtc_wake)
 {
-  log_printf("\n--- standby: RTC wakes in %u s, or press BTN1 ---\n", (unsigned)BRINGUP_STANDBY_WAKE_S);
+  if (rtc_wake) { log_printf("\n--- standby: RTC wakes in %u s, or press BTN1 ---\n", (unsigned)BRINGUP_STANDBY_WAKE_S); }
+  else          { log_write("\n--- standby until BTN1 or reset ---\n"); }
   log_write("    Disconnect the debugger and measure battery current now.\n");
   if (s_oled_ok)
   {
@@ -425,7 +428,7 @@ TOP_BOARD_ONLY static void standby_test(void)
   }
 
   wait_buttons_released();
-  if (s_rtc_ok && (RV3028_StartCountdown(BRINGUP_STANDBY_WAKE_S) != 0))
+  if (rtc_wake && s_rtc_ok && (RV3028_StartCountdown(BRINGUP_STANDBY_WAKE_S) != 0))
   {
     log_write("    RTC timer setup failed, only BTN1 can wake\n");
   }
@@ -439,11 +442,15 @@ TOP_BOARD_ONLY static void standby_test(void)
   power_enter_standby();
 }
 
-static void status_screen_loop(void)
+/* Shows/logs status every second. run_ms = 0 runs forever. Returns true when
+ * BTN2 asks for a test rerun, false when run_ms has passed. */
+static bool status_screen_loop(uint32_t run_ms)
 {
   uint32_t last = 0U;
+  const uint32_t t0 = millis();
   for (;;)
   {
+    if ((run_ms != 0U) && ((millis() - t0) >= run_ms)) { return false; }
     if ((millis() - last) >= 1000U)
     {
       RV3028_Time t = {0};
@@ -475,8 +482,8 @@ static void status_screen_loop(void)
       }
     }
 #if !BRINGUP_BOTTOM_ONLY
-    if (btn1_pressed()) { delay_ms(30U); if (btn1_pressed()) { standby_test(); } }
-    if (btn2_pressed()) { delay_ms(30U); if (btn2_pressed()) { wait_buttons_released(); return; } }
+    if (btn1_pressed()) { delay_ms(30U); if (btn1_pressed()) { standby_test(true); } }
+    if (btn2_pressed()) { delay_ms(30U); if (btn2_pressed()) { wait_buttons_released(); return true; } }
 #endif
   }
 }
@@ -497,31 +504,26 @@ void bringup_run(void)
     report(T_STANDBY, r, power_wake_str(s_wake));
     power_vdd_sw(true);
     if (RV3028_IsPresent()) { s_rtc_ok = true; (void)RV3028_StopCountdown(); }
+#if !BRINGUP_BOTTOM_ONLY
     SSD1306_Init();
     s_oled_ok = true;
     oled_title("Woke from Standby");
     SSD1306_PrintRowf(2U, "%s", power_wake_str(s_wake));
-    SSD1306_PrintRowf(4U, "any btn: continue");
     SSD1306_Update();
+#endif
     buzzer_beep(BUZZER_RESONANT_HZ, 100U);
-    (void)wait_button(BRINGUP_PROMPT_TIMEOUT_MS);
-    for (;;)
-    {
-      status_screen_loop();
-      run_all_tests();
-    }
+    delay_ms(1500U);
+    /* Stay awake only briefly, then sleep until BTN1 so the battery lasts.
+     * BTN2 during the status screen reruns the tests first. */
+    while (status_screen_loop(BRINGUP_AWAKE_MS)) { run_all_tests(); }
+    standby_test(false);   /* does not return */
+    for (;;) { }
   }
 
-#if BRINGUP_BOTTOM_ONLY
-  /* Run the tests once, then log clock/VBAT/charger every second. */
+  /* Power-on: run the tests once, then the Standby test (RTC wake after
+   * BRINGUP_STANDBY_WAKE_S or BTN1). The wake path above reports how the board
+   * woke up and goes back to Standby. */
   run_all_tests();
-  log_write("\n--- tests done, logging status every second ---\n");
-  for (;;) { status_screen_loop(); }
-#else
-  for (;;)
-  {
-    run_all_tests();
-    status_screen_loop();
-  }
-#endif
+  standby_test(true);   /* does not return */
+  for (;;) { }
 }
