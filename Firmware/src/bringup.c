@@ -37,6 +37,15 @@
 #include "ssd1306.h"
 #include <stdbool.h>
 
+/* BRINGUP_BOTTOM_ONLY=1: the top board (OLED, BTN1/BTN2, coin cell) is not
+ * fitted. The OLED and button tests are skipped, the buzzer sounds once for
+ * 1 s with no prompt, and nothing waits for a button. */
+#ifndef BRINGUP_BOTTOM_ONLY
+#define BRINGUP_BOTTOM_ONLY 0
+#endif
+/* Functions that only the full (two-board) build calls. */
+#define TOP_BOARD_ONLY __attribute__((unused))
+
 typedef enum { R_SKIP = 0, R_PASS, R_FAIL, R_INFO } Result;
 
 typedef struct
@@ -290,7 +299,7 @@ static void test_rtc_int(void)
   report(T_RTC_INT, (low && released && (dt >= 1000U)) ? R_PASS : R_FAIL, d);
 }
 
-static void test_oled(void)
+TOP_BOARD_ONLY static void test_oled(void)
 {
   SSD1306_Init();
   s_oled_ok = true;   /* SPI is TX only: the eye decides */
@@ -308,7 +317,7 @@ static void test_oled(void)
   report(T_OLED, r, (r == R_PASS) ? "confirmed by user" : (r == R_FAIL) ? "user says no" : "no answer");
 }
 
-static void test_buttons(void)
+TOP_BOARD_ONLY static void test_buttons(void)
 {
   bool b1 = false, b2 = false;
   oled_title("Buttons");
@@ -333,6 +342,11 @@ static void test_buttons(void)
 
 static void test_buzzer(void)
 {
+#if BRINGUP_BOTTOM_ONLY
+  buzzer_beep(BUZZER_RESONANT_HZ, 1000U);
+  report(T_BUZZER, R_INFO, "one 4 kHz beep for 1 s (listen)");
+  return;
+#endif
   oled_title("Buzzer");
   if (s_oled_ok) { SSD1306_PrintRowf(2U, "4kHz beeps, sweep"); SSD1306_Update(); }
   for (int i = 0; i < 3; i++) { buzzer_beep(BUZZER_RESONANT_HZ, 150U); delay_ms(150U); }
@@ -354,7 +368,7 @@ static void print_summary(void)
   }
   log_printf("  => %d FAIL\n=============================\n", fails);
 
-  if (s_oled_ok)
+  if (s_oled_ok && !BRINGUP_BOTTOM_ONLY)
   {
     SSD1306_Clear();
     uint8_t row = 0U, col = 0U;
@@ -385,13 +399,18 @@ static void run_all_tests(void)
   test_rtc_id();
   test_rtc_tick();
   test_rtc_int();
+#if BRINGUP_BOTTOM_ONLY
+  report(T_OLED, R_SKIP, "top board not fitted");
+  report(T_BUTTONS, R_SKIP, "top board not fitted");
+#else
   test_oled();
   test_buttons();
+#endif
   test_buzzer();
   print_summary();
 }
 
-static void standby_test(void)
+TOP_BOARD_ONLY static void standby_test(void)
 {
   log_printf("\n--- standby: RTC wakes in %u s, or press BTN1 ---\n", (unsigned)BRINGUP_STANDBY_WAKE_S);
   log_write("    Disconnect the debugger and measure battery current now.\n");
@@ -455,8 +474,10 @@ static void status_screen_loop(void)
                    t.hour, t.min, t.sec, (unsigned long)vbat, power_chg_str(cs));
       }
     }
+#if !BRINGUP_BOTTOM_ONLY
     if (btn1_pressed()) { delay_ms(30U); if (btn1_pressed()) { standby_test(); } }
     if (btn2_pressed()) { delay_ms(30U); if (btn2_pressed()) { wait_buttons_released(); return; } }
+#endif
   }
 }
 
@@ -467,7 +488,7 @@ void bringup_run(void)
   s_wake = power_wake_reason(&s_rcc_csr);
   log_init();
   log_write("\n\n=== Birthday device bring-up ===\n");
-  log_printf("build %s %s\n", __DATE__, __TIME__);
+  log_printf("build %s %s%s\n", __DATE__, __TIME__, BRINGUP_BOTTOM_ONLY ? " (bottom board only)" : "");
 
   if (s_wake != WAKE_POWER_ON)
   {
@@ -491,9 +512,16 @@ void bringup_run(void)
     }
   }
 
+#if BRINGUP_BOTTOM_ONLY
+  /* Run the tests once, then log clock/VBAT/charger every second. */
+  run_all_tests();
+  log_write("\n--- tests done, logging status every second ---\n");
+  for (;;) { status_screen_loop(); }
+#else
   for (;;)
   {
     run_all_tests();
     status_screen_loop();
   }
+#endif
 }

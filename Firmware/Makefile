@@ -3,21 +3,23 @@
 #
 #   make            build build/bringup.elf/.hex/.bin and print the size
 #   make flash      program with STM32_Programmer_CLI over SWD (CON1)
+#   make bottom     build/bottom/bringup_bottom.hex: bottom board only (no OLED/buttons)
+#   make minimal    build/minimal/bringup_minimal.hex: test/minimal.c life sign only
 #   make clean
 
-TARGET  := bringup
-BUILD   := build
+TARGET  ?= bringup
+BUILD   ?= build
 PREFIX  ?= arm-none-eabi-
 CC      := $(PREFIX)gcc
 OBJCOPY := $(PREFIX)objcopy
 SIZE    := $(PREFIX)size
 
-SRCS := $(wildcard src/*.c)
+SRCS ?= $(wildcard src/*.c)
 ASMS := startup/startup_stm32u031xx.s
 LDSCRIPT := linker/STM32U031K8Ux_FLASH.ld
 
 CPU    := -mcpu=cortex-m0plus -mthumb
-DEFS   := -DSTM32U031xx
+DEFS   := -DSTM32U031xx $(EXTRA_DEFS)
 INCS   := -Iinc -IDrivers/CMSIS/Include -IDrivers/CMSIS/Device/ST/STM32U0xx/Include
 CFLAGS := $(CPU) $(DEFS) $(INCS) -Os -g3 -std=c11 -Wall -Wextra -Wno-unused-parameter \
           -ffunction-sections -fdata-sections -fno-common -MMD -MP
@@ -49,9 +51,15 @@ $(BUILD)/$(TARGET).bin: $(BUILD)/$(TARGET).elf
 flash: $(BUILD)/$(TARGET).hex
 	STM32_Programmer_CLI -c port=SWD mode=UR -w $< -v -rst
 
+bottom:
+	$(MAKE) TARGET=bringup_bottom BUILD=build/bottom EXTRA_DEFS=-DBRINGUP_BOTTOM_ONLY=1
+
+minimal:
+	$(MAKE) TARGET=bringup_minimal BUILD=build/minimal SRCS=test/minimal.c
+
 clean:
-	rm -rf $(BUILD)
+	rm -rf build
 
 -include $(OBJS:.o=.d)
 
-.PHONY: all flash clean
+.PHONY: all flash clean bottom minimal

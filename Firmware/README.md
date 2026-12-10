@@ -16,6 +16,14 @@ make            # build/bringup.elf, .hex, .bin
 make flash      # STM32_Programmer_CLI over SWD (CON1)
 ```
 
+`make bottom` builds `build/bottom/bringup_bottom.hex` for a bottom board without the top
+board (no OLED, buttons or coin cell). It skips the OLED and button tests, beeps the buzzer once
+for 1 s, never waits for a button, then logs clock, VBAT and charger state every second.
+
+`make minimal` builds `build/minimal/bringup_minimal.hex` from `test/minimal.c`: the smallest
+possible life sign (4 MHz MSI, no interrupts). It sounds the buzzer for 1 s, then prints
+`HELLO n` on CON5 at 115200 forever. Use it when the full bring-up shows nothing.
+
 You need `arm-none-eabi-gcc` in your PATH (the STM32CubeIDE toolchain or the Arm GNU toolchain).
 To use STM32CubeIDE instead, create an empty C project for STM32U031K8Ux and add `src/`,
 `inc/`, `startup/`, `linker/` and `Drivers/CMSIS` to it.
