@@ -29,7 +29,7 @@
 #define VBAT_ADC_PIN      6U   /* PA6_ADC: VBAT/2 (R2/R3 100k), C2 10n ADC1_IN10 */
 #define VBAT_ADC_CH       10U
 #define OLED_MOSI_PORT    GPIOA
-#define OLED_MOSI_PIN     7U   /* SPI_MOSI -> OLED D1 (SDIN)           SPI1_MOSI AF0 */
+#define OLED_MOSI_PIN     7U   /* SPI_MOSI -> OLED D1 (SDIN)           SPI1_MOSI AF5 */
 #define USB_5V_DET_PORT   GPIOA
 #define USB_5V_DET_PIN    9U   /* 5V_DETECT: VBUS/2 (R18/R19 100k)     in */
 #define UART_LOG_PORT     GPIOA
@@ -41,7 +41,7 @@
 #define CHG_STAT_PORT     GPIOB
 #define CHG_STAT_PIN      0U   /* STAT   : MCP73831 STAT via R17/R16   in */
 #define OLED_SCK_PORT     GPIOB
-#define OLED_SCK_PIN      3U   /* SPI_SCK -> OLED D0 (SCLK)            SPI1_SCK AF0 */
+#define OLED_SCK_PIN      3U   /* SPI_SCK -> OLED D0 (SCLK)            SPI1_SCK AF5 */
 #define OLED_DC_PORT      GPIOB
 #define OLED_DC_PIN       4U   /* D/C    -> OLED D/C#                  out */
 #define OLED_CS_PORT      GPIOB
@@ -53,7 +53,7 @@
 
 /* Alternate function numbers (STM32U031 datasheet AF table). */
 #define AF_TIM2_PA3       1U
-#define AF_SPI1           0U
+#define AF_SPI1           5U   /* PA7 MOSI, PB3 SCK: AF5 on STM32U031 (CubeMX pin DB) */
 #define AF_I2C1_PB67      4U
 #define AF_USART1_PA10    7U
 
