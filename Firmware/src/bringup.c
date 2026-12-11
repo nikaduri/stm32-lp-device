@@ -48,6 +48,11 @@
 /* BRINGUP_AUTO_STANDBY=1: enter Standby right after the tests and sleep again
  * after each wake. Default on for the bottom-only build (no screen), off for
  * the full build so the OLED stays on with the status screen. */
+/* BRINGUP_STANDBY_ONLY=1: skip everything and go straight to Standby (storage). */
+#ifndef BRINGUP_STANDBY_ONLY
+#define BRINGUP_STANDBY_ONLY 0
+#endif
+
 #ifndef BRINGUP_AUTO_STANDBY
 #define BRINGUP_AUTO_STANDBY BRINGUP_BOTTOM_ONLY
 #endif
@@ -504,6 +509,16 @@ void bringup_run(void)
   log_init();
   log_write("\n\n=== Birthday device bring-up ===\n");
   log_printf("build %s %s%s\n", __DATE__, __TIME__, BRINGUP_BOTTOM_ONLY ? " (bottom board only)" : "");
+
+#if BRINGUP_STANDBY_ONLY
+  /* Storage build: no tests. Make sure no RTC countdown can wake the board,
+   * then sleep with VDD_SW off until BTN1 or reset (BTN1 just sleeps again). */
+  (void)s_wake;
+  power_vdd_sw(true);
+  if (RV3028_IsPresent()) { (void)RV3028_StopCountdown(); }
+  standby_test(false);   /* does not return */
+  for (;;) { }
+#endif
 
   if (s_wake != WAKE_POWER_ON)
   {

@@ -5,6 +5,7 @@
 #   make flash      program with STM32_Programmer_CLI over SWD (CON1)
 #   make bottom     build/bottom/bringup_bottom.hex: bottom board only (no OLED/buttons)
 #   make sleep      build/sleep/bringup_sleep.hex: full build that goes to Standby after the tests
+#   make standby    build/standby/bringup_standby.hex: no tests, straight to Standby (storage)
 #   make minimal    build/minimal/bringup_minimal.hex: test/minimal.c life sign only
 #   make clean
 
@@ -58,6 +59,9 @@ bottom:
 sleep:
 	$(MAKE) TARGET=bringup_sleep BUILD=build/sleep EXTRA_DEFS=-DBRINGUP_AUTO_STANDBY=1
 
+standby:
+	$(MAKE) TARGET=bringup_standby BUILD=build/standby EXTRA_DEFS=-DBRINGUP_STANDBY_ONLY=1
+
 minimal:
 	$(MAKE) TARGET=bringup_minimal BUILD=build/minimal SRCS=test/minimal.c
 
@@ -66,4 +70,4 @@ clean:
 
 -include $(OBJS:.o=.d)
 
-.PHONY: all flash clean bottom sleep minimal
+.PHONY: all flash clean bottom sleep standby minimal
