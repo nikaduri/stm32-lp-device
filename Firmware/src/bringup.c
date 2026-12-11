@@ -18,7 +18,8 @@
  * 10  oled           SSD1306 over SPI1 (PA7/PB3/PB4/PB5), patterns, confirm
  * 11  buttons        BTN1 (PA0, B1) and BTN2 (PA15, B2)
  * 12  buzzer         Q1 + LS1 on TIM2_CH4 (PA3), confirm by ear
- * 13  standby        after the tests: Standby, wake by RTC after N s or by BTN1
+ * 13  standby        BTN1 on the status screen (or right after the tests with
+ *                    BRINGUP_AUTO_STANDBY): Standby, wake by RTC after N s or by BTN1
  *
  * After the run, a status screen shows the clock, battery and charger.
  * BTN1 = enter Standby test, BTN2 = run all tests again.
@@ -42,6 +43,13 @@
  * 1 s with no prompt, and nothing waits for a button. */
 #ifndef BRINGUP_BOTTOM_ONLY
 #define BRINGUP_BOTTOM_ONLY 0
+#endif
+
+/* BRINGUP_AUTO_STANDBY=1: enter Standby right after the tests and sleep again
+ * after each wake. Default on for the bottom-only build (no screen), off for
+ * the full build so the OLED stays on with the status screen. */
+#ifndef BRINGUP_AUTO_STANDBY
+#define BRINGUP_AUTO_STANDBY BRINGUP_BOTTOM_ONLY
 #endif
 /* Functions that only the full (two-board) build calls. */
 #define TOP_BOARD_ONLY __attribute__((unused))
@@ -515,15 +523,25 @@ void bringup_run(void)
     delay_ms(1500U);
     /* Stay awake only briefly, then sleep until BTN1 so the battery lasts.
      * BTN2 during the status screen reruns the tests first. */
+#if BRINGUP_AUTO_STANDBY
     while (status_screen_loop(BRINGUP_AWAKE_MS)) { run_all_tests(); }
     standby_test(false);   /* does not return */
     for (;;) { }
+#else
+    for (;;) { (void)status_screen_loop(0U); run_all_tests(); }
+#endif
   }
 
   /* Power-on: run the tests once, then the Standby test (RTC wake after
    * BRINGUP_STANDBY_WAKE_S or BTN1). The wake path above reports how the board
    * woke up and goes back to Standby. */
   run_all_tests();
+#if BRINGUP_AUTO_STANDBY
   standby_test(true);   /* does not return */
   for (;;) { }
+#else
+  /* Keep the OLED on with the clock/VBAT/charger screen. BTN1 runs the
+   * Standby test, BTN2 reruns the tests. */
+  for (;;) { (void)status_screen_loop(0U); run_all_tests(); }
+#endif
 }
