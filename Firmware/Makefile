@@ -4,6 +4,7 @@
 #   make            build build/bringup.elf/.hex/.bin and print the size
 #   make flash      program with STM32_Programmer_CLI over SWD (CON1)
 #   make bottom     build/bottom/bringup_bottom.hex: bottom board only (no OLED/buttons)
+#   make sleep      build/sleep/bringup_sleep.hex: full build that goes to Standby after the tests
 #   make minimal    build/minimal/bringup_minimal.hex: test/minimal.c life sign only
 #   make clean
 
@@ -54,6 +55,9 @@ flash: $(BUILD)/$(TARGET).hex
 bottom:
 	$(MAKE) TARGET=bringup_bottom BUILD=build/bottom EXTRA_DEFS=-DBRINGUP_BOTTOM_ONLY=1
 
+sleep:
+	$(MAKE) TARGET=bringup_sleep BUILD=build/sleep EXTRA_DEFS=-DBRINGUP_AUTO_STANDBY=1
+
 minimal:
 	$(MAKE) TARGET=bringup_minimal BUILD=build/minimal SRCS=test/minimal.c
 
@@ -62,4 +66,4 @@ clean:
 
 -include $(OBJS:.o=.d)
 
-.PHONY: all flash clean bottom minimal
+.PHONY: all flash clean bottom sleep minimal
