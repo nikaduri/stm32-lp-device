@@ -267,6 +267,26 @@ TEST(frog_anim_dump)
   anim(&f, "dance", FROG_ACT_DANCE, FROG_HEADPHONES, 4000U, 33U);
   anim(&f, "sad", FROG_ACT_SAD, 0, 3000U, 66U);
   anim(&f, "sleeping", FROG_ACT_SLEEPING, 0, 4000U, 66U);
+  {
+    FILE *out = fopen("build/test/anim_boops.pbms", "wb");
+    frog_init(&f, 77U);
+    frog_play(&f, FROG_ACT_IDLE, 0);
+    for (uint32_t t = 0; out && (t < 8U * 1300U); t += CFG_FRAME_MS)
+    {
+      if ((t % 1300U) < CFG_FRAME_MS) { frog_play(&f, FROG_ACT_BOOP, t); f.priv[7] = t / 1300U; }
+      frog_update(&f, t);
+      render(&f, t, 1);
+      fprintf(out, "P1\n128 64\n");
+      for (int y = 0; y < 64; y++)
+      {
+        for (int x = 0; x < 128; x++) { fputc((s_fb[x + (y / 8) * 128] >> (y & 7)) & 1 ? '1' : '0', out); }
+        fputc('\n', out);
+      }
+    }
+    if (out) { fclose(out); }
+  }
+  frog_init(&f, 99U);
+  anim(&f, "idle2", FROG_ACT_IDLE, 0, 40000U, 66U);
 }
 
 /* Nothing outside the frog's 128x55 box (64x27 at half size), and never
@@ -307,4 +327,50 @@ TEST(frog_stays_in_its_box_and_off_the_battery)
       }
     }
   }
+}
+
+TEST(frog_boops_vary_and_never_repeat)
+{
+  Frog f;
+  int seen[16] = { 0 }, distinct = 0;
+  uint32_t last = 0xFFU;
+  frog_init(&f, 4242U);
+  for (int i = 0; i < 200; i++)
+  {
+    uint32_t v;
+    frog_play(&f, FROG_ACT_BOOP, (uint32_t)i * 2000U);
+    v = f.priv[7] & 0xFFU;
+    CHECK(v != last);
+    if (!seen[v]) { seen[v] = 1; distinct++; }
+    last = v;
+    CHECK_EQ_INT(FROG_SFX_GIGGLE, frog_take_sfx(&f));
+  }
+  CHECK_EQ_INT(8, distinct);
+}
+
+TEST(frog_dump_boops_and_new_moves)
+{
+  static const char *names[8] = { "giggle", "blep", "wink", "dizzy", "shy", "hearts", "laugh", "surprise" };
+  static const uint32_t at[8] = { 400, 500, 450, 450, 600, 600, 400, 250 };
+  static const struct { uint32_t move, t; const char *name; } mv[] =
+  { { 6, 900, "hello" }, { 7, 600, "sneeze_ah" }, { 7, 1000, "sneeze_choo" }, { 8, 900, "blep" },
+    { 9, 500, "sing" }, { 12, 2000, "nap" }, { 12, 3350, "nap_jolt" } };
+  Frog f;
+  char name[32];
+  frog_init(&f, 1U);
+  for (int i = 0; i < 8; i++)
+  {
+    frog_play(&f, FROG_ACT_BOOP, 0);
+    f.priv[7] = (uint32_t)i;
+    snprintf(name, sizeof(name), "boop_%s", names[i]);
+    dump(&f, at[i], name);
+  }
+  for (unsigned i = 0; i < sizeof(mv) / sizeof(mv[0]); i++)
+  {
+    frog_play(&f, FROG_ACT_IDLE, 0);
+    f.priv[0] = mv[i].move; f.priv[1] = 0; f.priv[2] = 99999U;
+    snprintf(name, sizeof(name), "move_%s", mv[i].name);
+    dump(&f, mv[i].t, name);
+  }
+  CHECK(true);
 }

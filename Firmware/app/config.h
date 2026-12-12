@@ -100,7 +100,7 @@
 
 /* ------------------------------------------------------------ frog and shows */
 #define CFG_FROG_WAKE_MS          600U    /* pop up, blink, wave */
-#define CFG_FROG_BOOP_MS          900U    /* squish, giggle, heart */
+#define CFG_FROG_BOOP_MS          1000U   /* squish, then a random reaction */
 #define CFG_FROG_GOODNIGHT_MS     2000U   /* yawn, eyes close, z z Z */
 #define CFG_FROG_STARTLED_MS      800U
 #define CFG_FROG_BOW_MS           1500U   /* = CFG_UI_BOW_MS */
