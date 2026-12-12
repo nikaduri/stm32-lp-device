@@ -268,3 +268,43 @@ TEST(frog_anim_dump)
   anim(&f, "sad", FROG_ACT_SAD, 0, 3000U, 66U);
   anim(&f, "sleeping", FROG_ACT_SLEEPING, 0, 4000U, 66U);
 }
+
+/* Nothing outside the frog's 128x55 box (64x27 at half size), and never
+ * over the status bar battery, for every action and outfit. */
+TEST(frog_stays_in_its_box_and_off_the_battery)
+{
+  static const uint8_t outfits[] = { 0, FROG_HAT, FROG_HEADPHONES, FROG_HAT | FROG_HEADPHONES };
+  for (uint8_t scale = 1; scale <= 2; scale++)
+  {
+    for (unsigned o = 0; o < 4; o++)
+    {
+      for (int a = 0; a < FROG_ACT_COUNT; a++)
+      {
+        Frog f;
+        int16_t w = (int16_t)(128 / scale), h = (int16_t)(55 / scale);
+        frog_init(&f, 31U + (uint32_t)a);
+        f.x = 0; f.y = CFG_STATUSBAR_H;
+        frog_set_outfit(&f, outfits[o]);
+        frog_play(&f, (FrogAction)a, 0);
+        for (uint32_t t = 0; t < 12000U; t += CFG_FRAME_MS)
+        {
+          int bad = 0;
+          frog_update(&f, t);
+          if ((t / CFG_FRAME_MS) % 3U) { continue; }
+          render(&f, t, scale);
+          for (int y = 0; y < 64; y++)
+          {
+            for (int x = 0; x < 128; x++)
+            {
+              bool on = (s_fb[x + (y / 8) * 128] >> (y & 7)) & 1;
+              bool inside = (x >= f.x) && (x < f.x + w) && (y >= f.y) && (y < f.y + h);
+              bool battery = (x >= CFG_FROG_KEEPOUT_X0) && (y <= CFG_FROG_KEEPOUT_Y1);
+              if (on && (!inside || battery)) { bad++; }
+            }
+          }
+          if (bad) { CHECK_EQ_INT(0, bad); printf("    action %d outfit %u scale %u t %u\n", a, outfits[o], scale, (unsigned)t); t = 99999U; }
+        }
+      }
+    }
+  }
+}

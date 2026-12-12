@@ -89,5 +89,8 @@
 #define CFG_FROG_BOW_MS           1500U   /* = CFG_UI_BOW_MS */
 #define CFG_FROG_BLOW_MS          1600U   /* blowing out the candle */
 #define CFG_FROG_DEFAULT_BEAT_MS  500U    /* dancing with no music beat */
+/* The frog never draws over the status bar battery (screen pixels): */
+#define CFG_FROG_KEEPOUT_X0       97
+#define CFG_FROG_KEEPOUT_Y1       12
 
 #endif /* APP_CONFIG_H */

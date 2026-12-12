@@ -28,6 +28,11 @@ typedef enum
   INK_DARK25,      /* clear one pixel in four: soft shade on white */
 } Ink;
 
+/* Everything drawn by this module stays inside the clip box (inclusive)
+ * and outside the keep-out box, until art_clip_reset(). */
+void art_set_clip(int16_t x0, int16_t y0, int16_t x1, int16_t y1);
+void art_set_keepout(int16_t x0, int16_t y0, int16_t x1, int16_t y1);
+void art_clip_reset(void);
 void art_px(Canvas *c, int16_t x, int16_t y, Ink ink);
 void art_hspan(Canvas *c, int16_t x0, int16_t x1, int16_t y, Ink ink);
 void art_fill_rect(Canvas *c, int16_t x, int16_t y, int16_t w, int16_t h, Ink ink);

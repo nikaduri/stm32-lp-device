@@ -20,10 +20,32 @@ static inline bool ink_hits(Ink ink, int16_t x, int16_t y)
   }
 }
 
+/* Clip box (inclusive) and an optional keep-out box inside it. */
+static int16_t s_cx0 = 0, s_cy0 = 0, s_cx1 = GFX_W - 1, s_cy1 = GFX_H - 1;
+static int16_t s_kx0 = 1, s_ky0 = 1, s_kx1 = 0, s_ky1 = 0;   /* empty */
+
+void art_set_clip(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
+{
+  s_cx0 = (x0 < 0) ? 0 : x0; s_cy0 = (y0 < 0) ? 0 : y0;
+  s_cx1 = (x1 >= GFX_W) ? (GFX_W - 1) : x1; s_cy1 = (y1 >= GFX_H) ? (GFX_H - 1) : y1;
+}
+
+void art_set_keepout(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
+{
+  s_kx0 = x0; s_ky0 = y0; s_kx1 = x1; s_ky1 = y1;
+}
+
+void art_clip_reset(void)
+{
+  s_cx0 = 0; s_cy0 = 0; s_cx1 = GFX_W - 1; s_cy1 = GFX_H - 1;
+  s_kx0 = 1; s_ky0 = 1; s_kx1 = 0; s_ky1 = 0;
+}
+
 void art_px(Canvas *c, int16_t x, int16_t y, Ink ink)
 {
   uint8_t *b, m;
-  if ((x < 0) || (y < 0) || (x >= GFX_W) || (y >= GFX_H)) { return; }
+  if ((x < s_cx0) || (y < s_cy0) || (x > s_cx1) || (y > s_cy1)) { return; }
+  if ((x >= s_kx0) && (x <= s_kx1) && (y >= s_ky0) && (y <= s_ky1)) { return; }
   if (!ink_hits(ink, x, y)) { return; }
   b = &c->buf[x + (y >> 3) * GFX_W];
   m = (uint8_t)(1U << (y & 7));
@@ -40,8 +62,8 @@ void art_hspan(Canvas *c, int16_t x0, int16_t x1, int16_t y, Ink ink)
   int16_t x;
   if ((y < 0) || (y >= GFX_H)) { return; }
   if (x0 > x1) { x = x0; x0 = x1; x1 = x; }
-  if (x0 < 0) { x0 = 0; }
-  if (x1 >= GFX_W) { x1 = GFX_W - 1; }
+  if (x0 < s_cx0) { x0 = s_cx0; }
+  if (x1 > s_cx1) { x1 = s_cx1; }
   for (x = x0; x <= x1; x++) { art_px(c, x, y, ink); }
 }
 

@@ -152,7 +152,7 @@ static void pose_idle(const Frog *f, uint32_t now, FrogPose *p)
       int32_t a = prog(t, 0, 1500);
       p->fly = (t < 1700U);
       fx = (int16_t)(62 - (a * 30) / 256 + wave(t, 380U) / 40);
-      fy = (int16_t)(-50 + wave(t, 520U) / 18 + (a * 6) / 256);
+      fy = (int16_t)(-44 + wave(t, 520U) / 18 + (a * 4) / 256);
       p->fly_x = fx; p->fly_y = fy;
       p->lx = (int8_t)clampi((fx - 0) / 10, -3, 3);
       p->ly = (int8_t)clampi((fy + 40) / 5, -2, 2);
@@ -170,7 +170,7 @@ static void pose_idle(const Frog *f, uint32_t now, FrogPose *p)
       /* two little hops: crouch, jump, land squash */
       uint32_t h = t % 750U;
       if (h < 120U)      { p->sq = (int8_t)(p->sq + 3); }
-      else if (h < 470U) { k = prog(h, 120, 470); p->dy = (int16_t)(-(art_sin((uint8_t)(k / 2)) * 10) / 127); p->sq = -2; p->arm[0] = p->arm[1] = ARM_UP; p->eyes = EYE_HAPPY; }
+      else if (h < 470U) { k = prog(h, 120, 470); p->dy = (int16_t)(-(art_sin((uint8_t)(k / 2)) * 6) / 127); p->sq = -2; p->arm[0] = p->arm[1] = ARM_UP; p->eyes = EYE_HAPPY; }
       else if (h < 580U) { p->sq = (int8_t)(p->sq + 3); }
       break;
     }
@@ -286,7 +286,7 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
       p->mouth = MOUTH_O; p->mouth_size = 1;
       p->sweat = (uint8_t)clampi(prog(t, 0, CFG_FROG_STARTLED_MS), 1, 255);
       if (t < 80U)       { p->sq = 3; }
-      else if (t < 420U) { k = prog(t, 80, 420); p->dy = (int16_t)(-(art_sin((uint8_t)(k / 2)) * 9) / 127); p->sq = -3; p->arm[0] = p->arm[1] = ARM_UP; }
+      else if (t < 420U) { k = prog(t, 80, 420); p->dy = (int16_t)(-(art_sin((uint8_t)(k / 2)) * 6) / 127); p->sq = -3; p->arm[0] = p->arm[1] = ARM_UP; }
       else if (t < 520U) { p->sq = 3; }
       else               { p->eyes = ((t > 620U) && (t < 720U)) ? EYE_CLOSED : EYE_OPEN; p->mouth = MOUTH_SMILE; }
       break;
@@ -713,8 +713,8 @@ static void draw_arm(const Pen *pn, const FrogPose *p, const Frame *fr, uint8_t 
 static void draw_hat(const Pen *pn, const Frame *fr)
 {
   /* party hat perched on one eye, tilted outwards, diagonal stripes, pompom */
-  const int16_t H = 16, W = 8, TILT = -4;
-  int16_t bx = (int16_t)(fr->hx - fr->ex - 1), by = (int16_t)(fr->ey - 6);
+  const int16_t H = 11, W = 7, TILT = -3;
+  int16_t bx = (int16_t)(fr->hx - fr->ex - 1), by = (int16_t)(fr->ey - 3);
   int16_t y;
   for (y = -1; y <= H; y++)
   {
@@ -726,14 +726,13 @@ static void draw_hat(const Pen *pn, const Frame *fr)
   {
     int16_t w = (int16_t)(((H - y) * W) / H - 1);
     int16_t xc = (int16_t)(bx + (TILT * y) / H);
-    bool stripe = (y == 4) || (y == 5) || (y == 10);
+    bool stripe = (y == 3) || (y == 4) || (y == 7);
     if (w >= 0) { pe_line(pn, (int16_t)(xc - w), (int16_t)(by - y), (int16_t)(xc + w), (int16_t)(by - y), stripe ? INK_BLACK : INK_WHITE); }
   }
   pe_px(pn, (int16_t)(bx - 3), (int16_t)(by - 2), INK_BLACK);
   pe_px(pn, (int16_t)(bx + 3), (int16_t)(by - 1), INK_BLACK);
-  pe_px(pn, (int16_t)(bx - 1), (int16_t)(by - 8), INK_BLACK);
   /* pompom */
-  pe_ellipse(pn, (int16_t)(bx + TILT), (int16_t)(by - H - 2), 3, 3, INK_WHITE);
+  pe_ellipse(pn, (int16_t)(bx + TILT), (int16_t)(by - H - 1), 2, 2, INK_WHITE);
 }
 
 static void draw_headphones_band(const Pen *pn, const Frame *fr)
@@ -763,8 +762,8 @@ static void draw_effects(const Pen *pn, const FrogPose *p, const Frame *fr)
   if (p->heart)
   {
     int16_t k = p->heart;
-    int16_t x = (int16_t)(fr->hx + 24 + art_sin((uint8_t)(k * 2)) / 40);
-    int16_t y = (int16_t)(fr->hy - 18 - (k * 22) / 255);
+    int16_t x = (int16_t)(fr->hx + 33 + art_sin((uint8_t)(k * 2)) / 40);
+    int16_t y = (int16_t)(fr->hy - 4 - (k * 16) / 255);
     int16_t s = (int16_t)((k < 40) ? 1 : ((k < 200) ? 2 : 1));
     art_heart(pn->c, PX(pn, x), PY(pn, y), PR(pn, s), INK_WHITE);
   }
@@ -778,8 +777,8 @@ static void draw_effects(const Pen *pn, const FrogPose *p, const Frame *fr)
       int16_t s, x, y;
       if (k <= 0) { continue; }
       s = (int16_t)(2 + i);
-      x = (int16_t)(fr->hx + 22 + i * 7 + art_sin((uint8_t)(k * 3)) / 64);
-      y = (int16_t)(fr->hy - 14 - i * 8 - (k * 8) / 255);
+      x = (int16_t)(fr->hx + 20 + i * 6 + art_sin((uint8_t)(k * 3)) / 64);
+      y = (int16_t)(fr->hy - 8 - i * 6 - (k * 6) / 255);
       pe_line(pn, (int16_t)(x - s), (int16_t)(y - s), (int16_t)(x + s), (int16_t)(y - s), INK_WHITE);
       pe_line(pn, (int16_t)(x + s), (int16_t)(y - s), (int16_t)(x - s), (int16_t)(y + s), INK_WHITE);
       pe_line(pn, (int16_t)(x - s), (int16_t)(y + s), (int16_t)(x + s), (int16_t)(y + s), INK_WHITE);
@@ -813,8 +812,8 @@ static void draw_effects(const Pen *pn, const FrogPose *p, const Frame *fr)
     {
       int16_t k = (int16_t)((p->notes + i * 128) & 255);
       int16_t side = i ? 1 : -1;
-      int16_t x = (int16_t)(fr->hx + side * (36 + (k * 8) / 255));
-      int16_t y = (int16_t)(fr->hy - 4 - (k * 24) / 255);
+      int16_t x = (int16_t)(fr->hx + side * (34 + (k * 6) / 255));
+      int16_t y = (int16_t)(fr->hy + 6 - (k * 18) / 255);
       pe_ellipse(pn, x, y, 2, 2, INK_WHITE);
       pe_line(pn, (int16_t)(x + 2), y, (int16_t)(x + 2), (int16_t)(y - 7), INK_WHITE);
       pe_line(pn, (int16_t)(x + 2), (int16_t)(y - 7), (int16_t)(x + 5), (int16_t)(y - 5), INK_WHITE);
@@ -1010,5 +1009,9 @@ void frog_draw(const Frog *f, Canvas *c, uint32_t now_ms, uint8_t scale)
 {
   uint8_t s = (scale == 0U) ? 1U : scale;
   int16_t w = (int16_t)(128 / s), h = (int16_t)(55 / s);
+  /* stay inside the frog's box and off the status bar battery */
+  art_set_clip(f->x, f->y, (int16_t)(f->x + w - 1), (int16_t)(f->y + h - 1));
+  art_set_keepout(CFG_FROG_KEEPOUT_X0, 0, GFX_W - 1, CFG_FROG_KEEPOUT_Y1);
   frog_draw_at(f, c, now_ms, (int16_t)(f->x + w / 2), (int16_t)(f->y + h), 1U, s);
+  art_clip_reset();
 }
