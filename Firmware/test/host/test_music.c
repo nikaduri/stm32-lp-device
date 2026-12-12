@@ -236,8 +236,10 @@ TEST(music_click)
 /* ------------------------------------------------------------ catalogue */
 TEST(music_catalogue_menu)
 {
-  CHECK_EQ_INT(1, song_menu_count());
+  CHECK_EQ_INT(2, song_menu_count());
   CHECK_EQ_INT(SONG_LONELY_DAY, song_menu_at(0));
+  CHECK_EQ_INT(SONG_BEST_OF_BOTH, song_menu_at(1));
+  CHECK_EQ_STR("Best of Both Worlds", song_title(SONG_BEST_OF_BOTH));
   CHECK_EQ_STR("Lonely Day", song_title(SONG_LONELY_DAY));
   CHECK_EQ_STR("Happy Birthday", song_title(SONG_HAPPY_BIRTHDAY));
   CHECK(song_length_ms(SONG_HAPPY_BIRTHDAY) > 0U);

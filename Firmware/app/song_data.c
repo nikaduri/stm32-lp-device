@@ -50,27 +50,33 @@ enum { _16 = 0, _8 = 1, _8d = 2, _4 = 3, _4d = 4, _2 = 5, _2d = 6, _1 = 7 };
 #define LD_R3 N(C5,_8), N(E5,_8), N(G5,_8), N(C6,_8), N(G5,_8), N(D5,_8)
 #define LD_R4 N(E4,_8), N(E5,_8), N(Gs5,_8), N(B5,_8), N(Gs5,_8), N(D5,_8)
 #define LD_RIFF LD_R1, LD_R2, LD_R3, LD_R4
+/* first half of a bar of arpeggio: fills the long rests in the singing,
+ * where the guitar keeps going (a silent buzzer there sounded off-beat) */
+#define LD_AH N(A4,_8), N(E5,_8), N(A5,_8), N(C6,_8)
+#define LD_CH N(C5,_8), N(E5,_8), N(G5,_8), N(C6,_8)
+#define LD_F3 N(F4,_8), N(C5,_8), N(F5,_8)
+#define LD_G3 N(G4,_8), N(D5,_8), N(G5,_8)
 
 /* "Such a | lonely day" (bars 41-42) */
-#define LD_SUCH    R(_2), N(C5,_8), N(A4,_8), N(C5,_8), N(A4,_8), N(B4,_2)
+#define LD_SUCH    LD_AH, N(C5,_8), N(A4,_8), N(C5,_8), N(A4,_8), N(B4,_2)
 /* "and it's | mine" (43-44) */
-#define LD_MINE    R(_2), N(A4,_8), N(A4,_8), N(E4,_2d)
+#define LD_MINE    LD_CH, N(A4,_8), N(A4,_8), N(E4,_2d)
 /* "shouldn't ex- | ist" (35-36), also "should be banned" */
-#define LD_EXIST   R(_2), N(A4,_16), N(A4,_16), N(A4,_8), N(A4,_8d), N(Gs4,_2), R(_16)
+#define LD_EXIST   LD_CH, N(A4,_16), N(A4,_16), N(A4,_8), N(A4,_8d), N(Gs4,_2), R(_16)
 /* "It's a | day that I'll never | miss | ..." (37-40), also "I can't stand" */
-#define LD_NEVER   R(_2), N(A4,_16), N(A4,_8d),                                   \
+#define LD_NEVER   LD_AH, N(A4,_16), N(A4,_8d),                                   \
                    N(D5,_4), N(C5,_8), N(D5,_4), N(C5,_16), N(B4,_16),            \
                    N(C5,_16), N(B4,_16), N(A4,_2), N(C5,_8),                      \
                    N(B4,_16), N(A4,_16), N(Gs4,_2), R(_8)
 /* "The most | loneliest day in my" (45-46) */
-#define LD_MOST    R(_2), N(A4,_16), N(A4,_8d),                                   \
+#define LD_MOST    LD_AH, N(A4,_16), N(A4,_8d),                                   \
                    N(A4,_8), N(B4,_8), N(C5,_8), N(D5,_8), N(C5,_8), N(B4,_8)
 /* "life" (47-48, and 31-32) */
 #define LD_LIFE_C  N(C5,_2), N(D5,_8), N(C5,_8), N(B4,_2d)
 #define LD_LIFE_B  N(B4,_2), N(D5,_8), N(C5,_8), N(B4,_2d)
 /* chorus "And if you | go, | I want to | go with you" (49-52) */
-#define LD_IFYOU   R(_4), R(_8), N(C5,_8), N(C5,_8), N(C5,_8), N(B4,_2d),         \
-                   R(_4), R(_8), N(B4,_8), N(B4,_8), N(B4,_8)
+#define LD_IFYOU   LD_F3, N(C5,_8), N(C5,_8), N(C5,_8), N(B4,_2d),         \
+                   LD_G3, N(B4,_8), N(B4,_8), N(B4,_8)
 
 static const uint8_t k_lonely_day[] =
 {
@@ -86,7 +92,7 @@ static const uint8_t k_lonely_day[] =
   /* chorus (49-61) */
   LD_IFYOU, N(C5,_8), N(B4,_8), N(A4,_2),        /* and if you go, I want to go with you */
   LD_IFYOU, N(C5,_8), N(D5,_8), N(C5,_2),        /* and if you die, I want to die with you */
-  R(_4), R(_8), N(C5,_4d), TIE(_4d), N(C5,_4d),  /* take your */
+  LD_F3, N(C5,_4d), TIE(_4d), N(C5,_4d),         /* take your */
   N(B4,_4d), N(B4,_4d), N(D5,_4d), N(D5,_4d),    /* hand and walk a- */
   N(C5,_2d),                                     /* way */
   /* (62-64) */
@@ -112,17 +118,18 @@ static const uint8_t k_lonely_day[] =
   /* (81-84) */
   LD_MOST, LD_LIFE_B,
   /* (85-92) */
-  R(_2), N(A5,_16), N(A5,_8d),
+  LD_AH, N(A5,_16), N(A5,_8d),
   N(A5,_8), N(A5,_8), N(A5,_8), N(A5,_8), N(B5,_8), N(C6,_8),
   N(B5,_16), N(A5,_16), N(G5,_2), N(E5,_8),
   N(A5,_8), N(G5,_2), N(D5,_8),
   N(C5,_4d), N(A4,_4d), N(B4,_4d), N(G4,_4d), N(A4,_4d), N(E4,_4d), N(E4,_2d),
   /* last verse (93-100): such a lonely day, and it's mine, it's a day that I'm glad I survived */
   LD_SUCH, LD_MINE,
-  R(_2), N(A4,_16), N(A4,_8d),
+  LD_AH, N(A4,_16), N(A4,_8d),
   N(D5,_4), N(C5,_16), N(C5,_16), N(D5,_4), N(C5,_16), N(B4,_16),
   N(C5,_16), N(B4,_16), N(A4,_2), N(C5,_8),
-  N(B4,_16), N(A4,_16), N(Gs4,_2), TIE(_8), R(_2d),
+  N(B4,_16), N(A4,_16), N(Gs4,_2), TIE(_8),
+  LD_R1, N(A4,_2d),
 };
 #undef LD_RUN
 
@@ -261,6 +268,82 @@ static const uint8_t k_deck_the_halls[] =
   N(E4,_4), N(G4,_4), N(C4,_4), N(E4,_4), N(D4,_4), N(F4,_4), N(B3,_4), N(C4,_2), R(_4) /* Santa Claus is coming to town */
 static const uint8_t k_santa_claus[] = { SC_VERSE, SC_VERSE };
 
+/* ===================================================== 12. The Best of Both Worlds
+ * Hannah Montana, 2006. Vocal line of the piano/vocal/guitar score Nika
+ * sent (MuseScore), notes read out of the PDF. 4/4, quarter = 124. Played:
+ * intro 1-4, verse 1 (5-16), chorus (17-23), second ending and bridge
+ * (29-50), last chorus up a step (51-56, 59-63); verse 2 and the repeats are
+ * left out. The shouted "Best! Best!" (39-44) are short A notes. Written
+ * pitch three octaves up. */
+#undef LO
+#undef SHIFT
+#define LO    A3
+#define SHIFT 36
+#define BB_HEY  R(_4), N(A4,_8), R(_8), R(_4), N(A4,_8), R(_8)      /* (Best! Best!) */
+#define BB_BOTH R(_8), N(A4,_8), N(A4,_8), N(A4,_8), N(A4,_8), N(A4,_8), N(A4,_4)
+static const uint8_t k_best_of_both[] =
+{
+  /* intro (piano) */
+  N(D4,_8), N(E4,_8), N(D4,_8), N(C4,_8), N(D4,_8), N(C4,_8), R(_4),
+  N(D4,_8), N(E4,_8), N(D4,_8), N(C4,_8), N(D4,_8), N(C4,_8), R(_4),
+  N(D4,_8), N(E4,_8), N(D4,_8), N(C4,_8), N(D4,_8), N(C4,_8), N(A3,_8), N(C4,_8),
+  TIE(_2), R(_8), N(C4,_8), N(C4,_8), N(C4,_8),                          /* you get the */
+  /* verse */
+  N(G4,_8), N(C4,_8), N(C4,_4), N(C4,_4), R(_4),                          /* limo out front */
+  R(_2), R(_4), N(C4,_8), N(C4,_8),                                       /* hottest */
+  N(C4,_4), N(D4,_8), N(E4,_8), N(D4,_8), N(C4,_8), N(B3,_8), N(B3,_8),   /* styles, every shoe, every col- */
+  TIE(_8), N(C4,_4d), R(_8), N(C4,_8), N(C4,_8), N(C4,_8),                /* -or. Yeah, when you're */
+  N(G4,_8), N(C4,_8), N(C4,_8), N(A3,_8), N(C4,_8), N(C4,_8), N(A3,_8), N(C4,_8), /* famous, it can be kind of fun */
+  TIE(_4), R(_4), R(_8), N(C4,_8), N(C4,_8), N(C4,_8),                    /* it's really */
+  N(C4,_8), N(C4,_8), N(E4,_8), N(E4,_8), N(D4,_8), N(C4,_8), N(B3,_8), N(B3,_8), /* you, but no one ever discov- */
+  TIE(_8), N(C4,_4d), R(_2),                                              /* -ers */
+  R(_8), N(C4,_8), N(D4,_8), N(C4,_8), N(D4,_8), N(C4,_8), N(D4,_8), N(C4,_8), /* in some ways you're just like */
+  N(D4,_8), N(C4,_4), N(C4,_4d), R(_4),                                   /* all your friends */
+  R(_8), N(C4,_8), N(D4,_4), N(D4,_8), N(D4,_8), N(C4,_8), N(E4,_8),      /* but on stage you're a star */
+  TIE(_2), R(_8), N(D4,_8), N(D4,_8), N(D4,_8),                           /* you get the */
+  /* chorus, D major */
+  N(A4,_2d), N(G4,_8), N(Fs4,_8),                                         /* best of both */
+  TIE(_8), N(E4,_4d), R(_4), N(E4,_8), N(E4,_8),                          /* worlds. Chill it */
+  N(Fs4,_8), N(Fs4,_8), N(Fs4,_8), N(G4,_8), TIE(_4), N(D4,_8), N(B3,_8),  /* out, take it slow, then you */
+  N(D4,_8), N(D4,_8), N(Fs4,_8), N(E4,_8), R(_8), N(D4,_8), N(D4,_8), N(D4,_8), /* rock out the show. You get the */
+  N(A4,_2d), N(G4,_8), N(Fs4,_8),                                         /* best of both */
+  TIE(_8), N(E4,_4d), R(_2),                                              /* worlds */
+  N(B3,_8), N(D4,_8), N(D4,_8), N(D4,_8), N(E4,_8), N(Fs4,_8), N(A3,_8), N(A3,_8), /* mix it all together and you */
+  /* second ending */
+  N(B3,_8), N(D4,_8), N(D4,_8), N(D4,_8), N(Fs4,_8), N(B3,_8), N(D4,_4),  /* know that it's the best of both */
+  R(_8), N(B3,_8), N(D4,_8), N(D4,_8), N(E4,_8), N(B3,_8), N(D4,_4),      /* you know, the best of both */
+  N(Fs4,_4), N(E4,_4), R(_2),                                             /* worlds */
+  R(_8), N(D4,_8), N(D4,_8), N(E4,_8), N(E4,_8), N(D4,_8), N(D4,_4),      /* pictures and autographs */
+  R(_2), R(_8), N(D4,_8), N(D4,_8), N(E4,_8),                             /* you get your */
+  N(Fs4,_8), N(E4,_8), N(E4,_8), N(D4,_8), N(E4,_8), N(B3,_8), N(D4,_4),  /* face in all the magazines */
+  R(_1),
+  R(_8), N(D4,_8), N(E4,_4), N(E4,_8), N(D4,_8), N(D4,_4),                /* the best part is that */
+  R(_8), N(E4,_8), N(E4,_8), N(D4,_8), N(E4,_8), N(D4,_8), N(E4,_8), N(D4,_8), /* you get to be whoever */
+  N(Fs4,_8), N(A4,_8), N(Fs4,_8), N(B4,_8), TIE(_8), N(A4,_4), N(B4,_8),  /* you wanna be */
+  BB_HEY, BB_BOTH, BB_HEY, BB_BOTH, BB_HEY, BB_BOTH,                      /* (Best! Best!) yeah, the best of both */
+  /* bridge */
+  R(_8), N(D4,_8), N(D4,_8), N(C4,_8), N(D4,_4), N(D4,_8), N(C4,_8),      /* who would have thought that a */
+  N(D4,_8), N(C4,_4), N(C4,_8), TIE(_4), R(_8), N(D4,_8),                 /* girl like me would */
+  N(D4,_8), N(C4,_8), N(D4,_8), N(C4,_8), N(D4,_8), N(D4,_4), N(E4,_8),   /* double as a superstar */
+  TIE(_2), N(Gs4,_2),
+  N(Fs4,_4), N(G4,_8), N(Gs4,_8), N(A4,_8), N(B4,_4d),                    /* whoa! */
+  R(_8), N(E4,_8), N(E4,_8), N(E4,_8),                                    /* (2/4) you get the */
+  /* last chorus, E major */
+  N(B4,_2d), N(A4,_8), N(Gs4,_8),                                         /* best of both */
+  TIE(_8), N(Fs4,_4d), R(_4), N(Fs4,_8), N(Fs4,_8),                       /* worlds. Chill it */
+  N(Gs4,_8), N(Gs4,_8), N(Gs4,_8), N(A4,_8), TIE(_4), N(E4,_8), N(Cs4,_8), /* out, take it slow, then you */
+  N(E4,_8), N(E4,_8), N(Gs4,_8), N(Fs4,_8), R(_8), N(E4,_8), N(E4,_8), N(E4,_8), /* rock out the show. You get the */
+  N(B4,_2d), N(A4,_8), N(Gs4,_8),                                         /* best of both */
+  TIE(_8), N(Fs4,_4d), R(_2),                                             /* worlds */
+  N(Cs4,_8), N(E4,_8), N(E4,_8), N(E4,_8), N(Fs4,_8d), N(Gs4,_16), N(Gs4,_4), /* mix it all together */
+  R(_8), N(Gs4,_8), N(Fs4,_8), N(E4,_8), TIE(_4), R(_8), N(E4,_8),        /* oh yeah, it's */
+  N(B4,_4), N(E4,_4), N(E4,_8), N(B3,_8), N(B3,_8), N(B3,_8),             /* so much better, 'cause you */
+  N(Cs4,_8), N(E4,_8), N(E4,_8), N(Cs4,_8), N(Gs4,_8), N(Cs4,_8), N(E4,_4), /* know you've got the best of both */
+  N(E4,_4), R(_4), R(_2),                                                 /* worlds */
+};
+#undef BB_HEY
+#undef BB_BOTH
+
 /* ===================================================== catalogue */
 #undef LO
 #undef SHIFT
@@ -278,6 +361,7 @@ static const SongDef k_songs[SONG_COUNT] =
   [SONG_CAROL_OF_THE_BELLS] = SONG_AT("Carol of the Bells",  k_carol_of_the_bells, G4,  24, 90U,  4U),
   [SONG_DECK_THE_HALLS]     = SONG_AT("Deck the Halls",      k_deck_the_halls,     B4,  17, 125U, 4U),
   [SONG_SANTA_CLAUS]        = SONG_AT("Santa Claus",         k_santa_claus,        B3,  36, 110U, 4U),
+  [SONG_BEST_OF_BOTH]       = SONG_AT("Best of Both Worlds", k_best_of_both,       A3,  36, 121U, 4U),
 };
 
 /* Titles for every id, also the ones left out (no data: song_def NULL). */
@@ -285,7 +369,7 @@ static const char *const k_titles[SONG_COUNT] =
 {
   "Lonely Day", "Happy Birthday", "Jingle Bells", "We Wish You", "Last Christmas",
   "Carol of the Bells", "All I Want", "Feliz Navidad", "Deck the Halls", "Let It Snow",
-  "Santa Claus",
+  "Santa Claus", "Best of Both Worlds",
 };
 
 /* New Year rotation, in the priority order. */
@@ -295,7 +379,7 @@ static const uint8_t k_xmas[] =
   SONG_DECK_THE_HALLS, SONG_SANTA_CLAUS,
 };
 
-static const uint8_t k_menu[] = { SONG_LONELY_DAY };
+static const uint8_t k_menu[] = { SONG_LONELY_DAY, SONG_BEST_OF_BOTH };
 
 const SongDef *song_def(SongId id)
 {

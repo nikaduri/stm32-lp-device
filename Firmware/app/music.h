@@ -36,6 +36,7 @@ typedef enum
   SONG_DECK_THE_HALLS,
   SONG_LET_IT_SNOW,
   SONG_SANTA_CLAUS,
+  SONG_BEST_OF_BOTH,       /* Hannah Montana, in the Music menu */
   SONG_COUNT,
 } SongId;
 
