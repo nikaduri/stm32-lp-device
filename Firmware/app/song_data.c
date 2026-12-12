@@ -50,33 +50,27 @@ enum { _16 = 0, _8 = 1, _8d = 2, _4 = 3, _4d = 4, _2 = 5, _2d = 6, _1 = 7 };
 #define LD_R3 N(C5,_8), N(E5,_8), N(G5,_8), N(C6,_8), N(G5,_8), N(D5,_8)
 #define LD_R4 N(E4,_8), N(E5,_8), N(Gs5,_8), N(B5,_8), N(Gs5,_8), N(D5,_8)
 #define LD_RIFF LD_R1, LD_R2, LD_R3, LD_R4
-/* first half of a bar of arpeggio: fills the long rests in the singing,
- * where the guitar keeps going (a silent buzzer there sounded off-beat) */
-#define LD_AH N(A4,_8), N(E5,_8), N(A5,_8), N(C6,_8)
-#define LD_CH N(C5,_8), N(E5,_8), N(G5,_8), N(C6,_8)
-#define LD_F3 N(F4,_8), N(C5,_8), N(F5,_8)
-#define LD_G3 N(G4,_8), N(D5,_8), N(G5,_8)
 
 /* "Such a | lonely day" (bars 41-42) */
-#define LD_SUCH    LD_AH, N(C5,_8), N(A4,_8), N(C5,_8), N(A4,_8), N(B4,_2)
+#define LD_SUCH    R(_2), N(C5,_8), N(A4,_8), N(C5,_8), N(A4,_8), N(B4,_2)
 /* "and it's | mine" (43-44) */
-#define LD_MINE    LD_CH, N(A4,_8), N(A4,_8), N(E4,_2d)
+#define LD_MINE    R(_2), N(A4,_8), N(A4,_8), N(E4,_2d)
 /* "shouldn't ex- | ist" (35-36), also "should be banned" */
-#define LD_EXIST   LD_CH, N(A4,_16), N(A4,_16), N(A4,_8), N(A4,_8d), N(Gs4,_2), R(_16)
+#define LD_EXIST   R(_2), N(A4,_16), N(A4,_16), N(A4,_8), N(A4,_8d), N(Gs4,_2), R(_16)
 /* "It's a | day that I'll never | miss | ..." (37-40), also "I can't stand" */
-#define LD_NEVER   LD_AH, N(A4,_16), N(A4,_8d),                                   \
+#define LD_NEVER   R(_2), N(A4,_16), N(A4,_8d),                                   \
                    N(D5,_4), N(C5,_8), N(D5,_4), N(C5,_16), N(B4,_16),            \
                    N(C5,_16), N(B4,_16), N(A4,_2), N(C5,_8),                      \
                    N(B4,_16), N(A4,_16), N(Gs4,_2), R(_8)
 /* "The most | loneliest day in my" (45-46) */
-#define LD_MOST    LD_AH, N(A4,_16), N(A4,_8d),                                   \
+#define LD_MOST    R(_2), N(A4,_16), N(A4,_8d),                                   \
                    N(A4,_8), N(B4,_8), N(C5,_8), N(D5,_8), N(C5,_8), N(B4,_8)
 /* "life" (47-48, and 31-32) */
 #define LD_LIFE_C  N(C5,_2), N(D5,_8), N(C5,_8), N(B4,_2d)
 #define LD_LIFE_B  N(B4,_2), N(D5,_8), N(C5,_8), N(B4,_2d)
 /* chorus "And if you | go, | I want to | go with you" (49-52) */
-#define LD_IFYOU   LD_F3, N(C5,_8), N(C5,_8), N(C5,_8), N(B4,_2d),         \
-                   LD_G3, N(B4,_8), N(B4,_8), N(B4,_8)
+#define LD_IFYOU   R(_4), R(_8), N(C5,_8), N(C5,_8), N(C5,_8), N(B4,_2d),         \
+                   R(_4), R(_8), N(B4,_8), N(B4,_8), N(B4,_8)
 
 static const uint8_t k_lonely_day[] =
 {
@@ -92,7 +86,7 @@ static const uint8_t k_lonely_day[] =
   /* chorus (49-61) */
   LD_IFYOU, N(C5,_8), N(B4,_8), N(A4,_2),        /* and if you go, I want to go with you */
   LD_IFYOU, N(C5,_8), N(D5,_8), N(C5,_2),        /* and if you die, I want to die with you */
-  LD_F3, N(C5,_4d), TIE(_4d), N(C5,_4d),         /* take your */
+  R(_4), R(_8), N(C5,_4d), TIE(_4d), N(C5,_4d),  /* take your */
   N(B4,_4d), N(B4,_4d), N(D5,_4d), N(D5,_4d),    /* hand and walk a- */
   N(C5,_2d),                                     /* way */
   /* (62-64) */
@@ -118,18 +112,17 @@ static const uint8_t k_lonely_day[] =
   /* (81-84) */
   LD_MOST, LD_LIFE_B,
   /* (85-92) */
-  LD_AH, N(A5,_16), N(A5,_8d),
+  R(_2), N(A5,_16), N(A5,_8d),
   N(A5,_8), N(A5,_8), N(A5,_8), N(A5,_8), N(B5,_8), N(C6,_8),
   N(B5,_16), N(A5,_16), N(G5,_2), N(E5,_8),
   N(A5,_8), N(G5,_2), N(D5,_8),
   N(C5,_4d), N(A4,_4d), N(B4,_4d), N(G4,_4d), N(A4,_4d), N(E4,_4d), N(E4,_2d),
   /* last verse (93-100): such a lonely day, and it's mine, it's a day that I'm glad I survived */
   LD_SUCH, LD_MINE,
-  LD_AH, N(A4,_16), N(A4,_8d),
+  R(_2), N(A4,_16), N(A4,_8d),
   N(D5,_4), N(C5,_16), N(C5,_16), N(D5,_4), N(C5,_16), N(B4,_16),
   N(C5,_16), N(B4,_16), N(A4,_2), N(C5,_8),
-  N(B4,_16), N(A4,_16), N(Gs4,_2), TIE(_8),
-  LD_R1, N(A4,_2d),
+  N(B4,_16), N(A4,_16), N(Gs4,_2), TIE(_8), R(_2d),
 };
 #undef LD_RUN
 
