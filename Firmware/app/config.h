@@ -45,8 +45,8 @@
 #define CFG_BATT_LOW_PCT        20U     /* low battery behaviour below this */
 /* Gauge model (battery.c). Measure and tune on the real board: */
 #define CFG_BATT_RINT_MOHM      300U    /* cell + protection FETs + wiring */
-#define CFG_BATT_CAPACITY_MAH   300U    /* LiPo on CON4 */
-#define CFG_BATT_CHARGE_MA      100U    /* MCP73831 PROG current (CC phase) */
+#define CFG_BATT_CAPACITY_MAH   180U    /* LiPo on CON4 (Nika) */
+#define CFG_BATT_CHARGE_MA      100U    /* MCP73831: 1000 V / R_PROG 10k (CC phase) */
 /* Gauge behaviour, in tenths of a percent: */
 #define CFG_BATT_HYST_DPCT      20U     /* shown % lags the estimate by up to 2 % */
 #define CFG_BATT_REJUMP_DPCT    80U     /* rested at wake 8 % above shown: charged while off */
