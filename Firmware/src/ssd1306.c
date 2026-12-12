@@ -1,6 +1,12 @@
 /**
  * @file    ssd1306.c
- * @brief   SSD1306 SPI driver with a 1 KB frame buffer. See ssd1306.h.
+ * @brief   SSD1306 SPI driver. See ssd1306.h.
+ *
+ * Two ways to draw: SSD1306_Flush() sends a frame buffer the caller owns
+ * (the application's Canvas), and the bring-up helpers (Print, DrawPixel,
+ * ...) draw into this file's own 1 KB buffer and send it with
+ * SSD1306_Update(). Init and Flush never touch that buffer, so with
+ * --gc-sections it is not linked into the application at all.
 
  */
 #include "ssd1306.h"
@@ -24,6 +30,24 @@ static void oled_tx(bool data, const uint8_t *buf, uint16_t len)
 }
 
 static void oled_cmds(const uint8_t *c, uint16_t n) { oled_tx(false, c, n); }
+
+static void oled_window(void)
+{
+  static const uint8_t win[] = {0x21, 0x00, (uint8_t)(SSD1306_WIDTH - 1U),
+                                0x22, 0x00, (uint8_t)(SSD1306_HEIGHT / 8U - 1U)};
+  oled_cmds(win, sizeof(win));
+}
+
+/* Blank the panel's RAM without a frame buffer: zeros in small chunks. */
+static void oled_clear_ram(void)
+{
+  static const uint8_t zeros[32] = {0};
+  oled_window();
+  for (uint16_t i = 0U; i < SSD1306_WIDTH * SSD1306_HEIGHT / 8U; i += sizeof(zeros))
+  {
+    oled_tx(true, zeros, sizeof(zeros));
+  }
+}
 
 void SSD1306_Init(void)
 {
@@ -51,19 +75,18 @@ void SSD1306_Init(void)
   delay_ms(50U);
 
   oled_cmds(init_seq, sizeof(init_seq));
-  SSD1306_Clear();
-  SSD1306_Update();
+  oled_clear_ram();
   delay_ms(100U);  /* charge pump settle before panel on */
   SSD1306_DisplayOn(true);
 }
 
-void SSD1306_Update(void)
+void SSD1306_Flush(const uint8_t *buf)
 {
-  static const uint8_t win[] = {0x21, 0x00, (uint8_t)(SSD1306_WIDTH - 1U),
-                                0x22, 0x00, (uint8_t)(SSD1306_HEIGHT / 8U - 1U)};
-  oled_cmds(win, sizeof(win));
-  oled_tx(true, s_fb, sizeof(s_fb));
+  oled_window();
+  oled_tx(true, buf, SSD1306_WIDTH * SSD1306_HEIGHT / 8U);
 }
+
+void SSD1306_Update(void) { SSD1306_Flush(s_fb); }
 
 void SSD1306_DisplayOn(bool on)
 {

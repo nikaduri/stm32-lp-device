@@ -39,6 +39,19 @@ make flash-app
 | Frog, Show | `frog.*`, `show.*`, `tools/img2c.py`, art | Frog and shows |
 | Main loop | `hw/app_main.c`, `config.h` | Integration |
 
+## Graphics and UI notes
+
+* Fonts are generated: edit `tools/fontgen.py` (the medium font is drawn there as ASCII art,
+  the big digits as stroke shapes), then `python tools/fontgen.py` rewrites `app/gfx_font.c`.
+  `python tools/fontgen.py --preview build/fonts.png` renders a specimen.
+* Bitmaps with `GFX_BMP_RLE` use the format in `gfx.h`; `tools/gfx_rle.py` is the reference
+  encoder (`pack_rows`, `rle_encode`) for `tools/img2c.py`.
+* `make test` dumps every UI screen to `build/test/ui_*.pbm`;
+  `python tools/pbm_sheet.py build/screens.png` puts them on one contact sheet.
+* The Ui drives the frog (`frog_update`) and the show (`show_update`) itself, sends panel
+  contrast for fades through `UiOutput.set_contrast`, and reports the New Year song pick in
+  `UiOutput.xmas_song_set` so the app can store it.
+
 ## How one wake-up runs (`hw/app_main.c`)
 
 1. Boot and wake reason (cold, BTN1, RTC).

@@ -73,6 +73,7 @@ static void fill_env(UiEnv *e)
   else if (e->today == EVENT_NEW_YEAR) { e->show_number = e->now.year; }
   e->brightness_locked = (e->battery_state == BATT_LOW);
   e->brightness        = e->brightness_locked ? BRIGHT_LOW : s_settings.brightness;
+  e->last_xmas_song    = s_settings.last_xmas_song;
 }
 
 int main(void)
@@ -151,6 +152,9 @@ int main(void)
     ui_update(&s_ui, &env, &out, now);
 
     if (out.set_brightness)  { disp->contrast(disp->ctx, gfx_contrast_for((uint8_t)out.brightness)); }
+    if (out.set_contrast)    { disp->contrast(disp->ctx, out.contrast); }   /* fades, dim charging screen */
+    if (out.xmas_song_set)   { s_settings.last_xmas_song = out.xmas_song; }
+    /* TODO(integration): play out.sfx (FROG_SFX_GIGGLE on a boop). */
     if (out.save_settings)   { s_settings.brightness = out.brightness; (void)settings_save(&s_settings, hw_nv_port()); }
     if (out.clock_adjust_min != 0) { (void)clock_adjust_minutes(&s_clock, out.clock_adjust_min); }
     if (out.sleep_now)       { sleep_now(true); }

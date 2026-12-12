@@ -57,4 +57,17 @@
 #define CFG_SCREEN_H            64
 #define CFG_STATUSBAR_H         9
 
+/* ------------------------------------------------------------ ui timing */
+#define CFG_UI_SLIDE_MS         150U    /* menu card slide, list highlight */
+#define CFG_UI_TRANSITION_MS    150U    /* fade between screens */
+#define CFG_UI_WAKE_FADE_MS     300U    /* panel fades in at wake-up */
+#define CFG_UI_SLEEP_FADE_MS    500U    /* fade to black before Shutdown */
+#define CFG_UI_GOODNIGHT_MS     2000U   /* yawn and "z z Z" before the fade */
+#define CFG_UI_LOW_NOTICE_MS    1500U   /* low battery card at wake */
+#define CFG_UI_EMPTY_ICON_MS    1000U   /* empty battery icon at 0 % */
+#define CFG_UI_PLEASE_CHARGE_MS 2000U   /* "Please charge me" before the fade */
+#define CFG_UI_BOW_MS           1500U   /* frog bows after a song */
+#define CFG_UI_BURNIN_MS        60000U  /* charging screen moves this often */
+#define CFG_UI_DIM_CONTRAST     0x01U   /* charging screen panel contrast */
+
 #endif /* APP_CONFIG_H */

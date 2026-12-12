@@ -40,6 +40,34 @@ typedef enum
   UI_START_CLOCK_ERROR,   /* clock not trusted */
 } UiStart;
 
+/* Screens (ui_screen() reports which one is active). */
+typedef enum
+{
+  UI_SCR_HOME = 0,
+  UI_SCR_MENU,
+  UI_SCR_MUSIC,          /* music list */
+  UI_SCR_PLAYING,        /* now playing */
+  UI_SCR_BRIGHTNESS,
+  UI_SCR_LOW_NOTICE,
+  UI_SCR_EMPTY_ICON,
+  UI_SCR_PLEASE_CHARGE,
+  UI_SCR_CHARGING,
+  UI_SCR_CLOCK_ERROR,
+  UI_SCR_CLOCK_FIX,
+  UI_SCR_GOODNIGHT,
+  UI_SCR_SHOW,
+  UI_SCR_COUNT,
+} UiScreen;
+
+/* Cards of the menu carousel. */
+typedef enum
+{
+  UI_MENU_PARTY = 0,     /* event days only, first */
+  UI_MENU_MUSIC,
+  UI_MENU_BRIGHTNESS,
+  UI_MENU_HOME,
+} UiMenuItem;
+
 /* Read-only snapshot the app passes in every frame. */
 typedef struct
 {
@@ -51,6 +79,7 @@ typedef struct
   DateTime   now;                /* for the hidden clock fix screen only */
   Brightness brightness;
   bool       brightness_locked;  /* BATT_LOW */
+  uint8_t    last_xmas_song;     /* Settings.last_xmas_song, for song_xmas_pick */
 } UiEnv;
 
 /* Requests from the Ui to the app, cleared by the app after each frame. */
@@ -63,6 +92,11 @@ typedef struct
   bool       sleep_now;          /* goodnight / please charge finished */
   bool       dim;                /* charging screen wants low contrast */
   bool       busy;               /* song, show or clock fix: no idle timeout */
+  bool       set_contrast;       /* fades and the dim charging screen: send */
+  uint8_t    contrast;           /*   this panel contrast (wins over set_brightness) */
+  bool       xmas_song_set;      /* a New Year show picked a song: store it in */
+  uint8_t    xmas_song;          /*   Settings.last_xmas_song */
+  FrogSfx    sfx;                /* the frog wants a sound (giggle on a boop) */
 } UiOutput;
 
 typedef struct
@@ -71,7 +105,7 @@ typedef struct
   MusicPlayer *music;
   Show        *show;
   uint32_t     rng;
-  uint8_t      priv[64];         /* screen state, owned by ui.c */
+  uint32_t     priv[24];         /* screen state, owned by ui.c */
 } Ui;
 
 void ui_init(Ui *u, Frog *frog, MusicPlayer *music, Show *show,
@@ -81,5 +115,11 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms);
 void ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms);
 void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms);
 void ui_draw(const Ui *u, const UiEnv *env, Canvas *c, uint32_t now_ms);
+
+/* State queries (tests, logging). */
+UiScreen   ui_screen(const Ui *u);
+UiMenuItem ui_menu_selected(const Ui *u);
+uint8_t    ui_list_selected(const Ui *u);       /* music list row; the last row is Back */
+Brightness ui_brightness_selected(const Ui *u);
 
 #endif /* APP_UI_H */

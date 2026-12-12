@@ -25,6 +25,9 @@
 #define SSD1306_ROWS    (SSD1306_HEIGHT / 8U)  /* 8 text rows */
 
 void SSD1306_Init(void);
+/* Sends a whole 1 KB frame (page layout) from the caller's buffer. */
+void SSD1306_Flush(const uint8_t *buf);
+/* Sends the driver's own buffer (bring-up helpers below draw into it). */
 void SSD1306_Update(void);
 void SSD1306_DisplayOn(bool on);
 void SSD1306_SetContrast(uint8_t c);

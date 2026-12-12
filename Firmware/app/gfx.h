@@ -34,8 +34,13 @@ typedef struct
 
 /* 1-bit image. data is row-major, MSB first, rows padded to whole bytes.
  * mask (optional, same layout): 1 = draw this pixel, 0 = transparent.
- * flags: GFX_BMP_RLE when data/mask are run-length encoded (gfx.c owns the
- * format; tools/img2c.py produces it). */
+ * flags: GFX_BMP_RLE when data/mask are run-length encoded.
+ *
+ * RLE format (tools/gfx_rle.py has the reference encoder): the plain byte
+ * stream above, ((w + 7) / 8) * h bytes, cut into packets. Header byte n:
+ *   n & 0x80: one byte follows, repeated (n & 0x7F) + 1 times (1..128)
+ *   else:     n + 1 literal bytes follow (1..128)
+ * data and mask are encoded separately, each as its own stream. */
 #define GFX_BMP_RLE 0x01U
 typedef struct
 {
@@ -82,5 +87,19 @@ typedef struct
 
 /* Panel contrast for a brightness setting (0 = Low .. 2 = High). */
 uint8_t gfx_contrast_for(uint8_t brightness);
+
+/* ---- extras (graphics workstream) ---- */
+
+/* Text centred on cx. Returns the left x it used. */
+int16_t gfx_text_center(Canvas *c, int16_t cx, int16_t y, const Font *f, const char *s, GfxColor col);
+/* Ordered-dither fade of rows y0..y0+h-1: level 16 keeps every pixel,
+ * 0 clears them all, values between keep a Bayer pattern (a smooth fade on
+ * a 1-bit panel). */
+void    gfx_fade(Canvas *c, int16_t y0, int16_t h, uint8_t level);
+/* Ease in-out (smoothstep) of t in 0..dur, as 0..256. t >= dur gives 256. */
+uint16_t gfx_ease(uint32_t t, uint32_t dur);
+/* Decodes one RLE stream (format above) into out; returns bytes written
+ * (at most out_len). For tests and tools. */
+uint16_t gfx_rle_decode(const uint8_t *rle, uint8_t *out, uint16_t out_len);
 
 #endif /* APP_GFX_H */
