@@ -43,6 +43,14 @@
 #define CFG_BATT_FULL_MV        4150U   /* 100 % at rest */
 #define CFG_BATT_EMPTY_MV       3300U   /* 0 % at rest: shut down for good */
 #define CFG_BATT_LOW_PCT        20U     /* low battery behaviour below this */
+/* Gauge model (battery.c). Measure and tune on the real board: */
+#define CFG_BATT_RINT_MOHM      300U    /* cell + protection FETs + wiring */
+#define CFG_BATT_CAPACITY_MAH   300U    /* LiPo on CON4 */
+#define CFG_BATT_CHARGE_MA      100U    /* MCP73831 PROG current (CC phase) */
+/* Gauge behaviour, in tenths of a percent: */
+#define CFG_BATT_HYST_DPCT      20U     /* shown % lags the estimate by up to 2 % */
+#define CFG_BATT_REJUMP_DPCT    80U     /* rested at wake 8 % above shown: charged while off */
+#define CFG_BATT_AWAKE_DPCT     20U     /* awake readings may undercut the rested one by 2 % (+ coulombs) */
 
 /* ------------------------------------------------------------ display */
 #define CFG_SCREEN_W            128

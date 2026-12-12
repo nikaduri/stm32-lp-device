@@ -46,8 +46,16 @@ typedef struct
   BattState    state;
   ChargerState charger;
   uint16_t     last_mv;
-  /* internal filter state, owned by battery.c */
-  uint32_t     priv[4];
+  /* private, owned by battery.c (levels in 1/1000 %) */
+  struct
+  {
+    uint32_t level_m;     /* gauge level: falls when discharging, rises when charging */
+    uint32_t floor_m;     /* awake: lowest level the loaded readings may push to */
+    uint32_t last_ms;     /* time of the previous loaded reading */
+    uint16_t filt_mv4;    /* filtered open-circuit voltage, mV x 4 */
+    uint8_t  flags;
+    uint8_t  counts;      /* low nibble: empty streak, high nibble: glitch streak */
+  } priv;
 } BatteryGauge;
 
 /* saved = the value batt_saved() returned before the last Shutdown, or
