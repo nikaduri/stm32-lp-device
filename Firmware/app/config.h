@@ -70,4 +70,13 @@
 #define CFG_UI_BURNIN_MS        60000U  /* charging screen moves this often */
 #define CFG_UI_DIM_CONTRAST     0x01U   /* charging screen panel contrast */
 
+/* ------------------------------------------------------------ frog and shows */
+#define CFG_FROG_WAKE_MS          600U    /* pop up, blink, wave */
+#define CFG_FROG_BOOP_MS          900U    /* squish, giggle, heart */
+#define CFG_FROG_GOODNIGHT_MS     2000U   /* yawn, eyes close, z z Z */
+#define CFG_FROG_STARTLED_MS      800U
+#define CFG_FROG_BOW_MS           1500U   /* = CFG_UI_BOW_MS */
+#define CFG_FROG_BLOW_MS          1600U   /* blowing out the candle */
+#define CFG_FROG_DEFAULT_BEAT_MS  500U    /* dancing with no music beat */
+
 #endif /* APP_CONFIG_H */

@@ -31,6 +31,15 @@ typedef enum
   FROG_ACT_SAD,        /* clock error screen */
   FROG_ACT_SLEEPING,   /* dim charging screen, loops */
   FROG_ACT_TIRED,      /* low battery / please charge */
+  /* Show poses (used by show.c, loops unless noted). */
+  FROG_ACT_WALK,       /* waddling, hands out in front (carrying the cake) */
+  FROG_ACT_CLAP,       /* swaying and clapping on the beat */
+  FROG_ACT_BLOW,       /* one-shot: deep breath, then blows (1.6 s) */
+  FROG_ACT_HUG,        /* arms up and round, happy eyes, blushing */
+  FROG_ACT_EARS,       /* hands over the ears, eyes squeezed shut */
+  FROG_ACT_SPARKLER,   /* waving a sparkler on the beat */
+  FROG_ACT_WAVE,       /* waving goodbye */
+  FROG_ACT_COUNT
 } FrogAction;
 
 /* Outfit flags, combinable. */
@@ -61,5 +70,12 @@ FrogSfx frog_take_sfx(Frog *f);
 /* Draws at the frog's x/y; scale 1 = full screen size, the shows may draw
  * a smaller frog with scale 2 (half size). */
 void    frog_draw(const Frog *f, Canvas *c, uint32_t now_ms, uint8_t scale);
+
+/* Any size, num/den of full size, with the frog's feet centred on (cx, base_y).
+ * The shows use this to place a smaller frog next to the cake or the year. */
+void    frog_draw_at(const Frog *f, Canvas *c, uint32_t now_ms,
+                     int16_t cx, int16_t base_y, uint8_t num, uint8_t den);
+/* How long a one-shot action lasts (0 for the looping ones). */
+uint32_t frog_action_ms(FrogAction a);
 
 #endif /* APP_FROG_H */
