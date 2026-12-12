@@ -14,6 +14,9 @@
 void buzzer_init(void);
 void buzzer_on(uint32_t freq_hz);
 void buzzer_off(void);
+/* Non-blocking: sounds for `ms` (whole PWM periods) and stops by itself in
+ * the TIM2 interrupt. buzzer_on/off cancel it. */
+void buzzer_burst(uint32_t freq_hz, uint32_t ms);
 void buzzer_beep(uint32_t freq_hz, uint32_t ms);
 void buzzer_sweep(uint32_t from_hz, uint32_t to_hz, uint32_t step_hz, uint32_t step_ms);
 

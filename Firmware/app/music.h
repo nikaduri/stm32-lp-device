@@ -41,7 +41,7 @@ typedef enum
 
 /* Catalogue (song_data.c). */
 const char *song_title(SongId id);          /* shown in the Music list */
-uint32_t    song_length_ms(SongId id);
+uint32_t    song_length_ms(SongId id);       /* 0 if the song has no data */
 uint8_t     song_menu_count(void);          /* songs in the Music menu */
 SongId      song_menu_at(uint8_t index);    /* index 0 = Lonely Day */
 uint8_t     song_xmas_count(void);
@@ -56,6 +56,10 @@ typedef struct
   void *ctx;
   void (*tone)(void *ctx, uint16_t freq_hz);   /* start or change pitch */
   void (*silence)(void *ctx);
+  /* Optional (may be NULL): a short burst timed by the hardware itself, for
+   * the UI click. Without it the player uses tone() and ends the burst on the
+   * first mp_update() after it is due (see mp_next_event_ms). */
+  void (*click)(void *ctx, uint16_t freq_hz, uint16_t ms);
 } TonePort;
 
 typedef struct
@@ -64,7 +68,8 @@ typedef struct
   SongId   song;
   bool     playing;
   uint32_t start_ms;
-  uint32_t priv[4];   /* sequencer position, owned by music.c */
+  const void *priv_song;   /* owned by music.c */
+  uint32_t priv[6];        /* sequencer position and click, owned by music.c */
 } MusicPlayer;
 
 void     mp_init(MusicPlayer *p, const TonePort *out);
@@ -80,5 +85,12 @@ bool     mp_note_started(const MusicPlayer *p);         /* a note began in the l
 
 /* A short UI click (about 2 ms) unless a song is playing. */
 void     mp_click(MusicPlayer *p, uint32_t now_ms);
+
+/* When the player next needs an mp_update() to keep exact time: the next
+ * note change or the end of a click, or `limit_ms` if that comes first (or
+ * nothing is pending). The main loop sleeps until min(frame end, this) and
+ * calls mp_update() there, so notes do not jitter by a whole frame. */
+uint32_t mp_next_event_ms(const MusicPlayer *p, uint32_t limit_ms);
+
 
 #endif /* APP_MUSIC_H */

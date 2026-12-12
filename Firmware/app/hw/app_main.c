@@ -159,7 +159,14 @@ int main(void)
     ui_draw(&s_ui, &env, &s_canvas, now);
     disp->flush(disp->ctx, s_fb);
 
-    hw_sleep_until(frame_start + CFG_FRAME_MS);
+    /* Sleep to the next frame, waking for note changes so music keeps exact time. */
+    for (;;)
+    {
+      uint32_t frame_end = frame_start + CFG_FRAME_MS;
+      hw_sleep_until(mp_next_event_ms(&s_music, frame_end));
+      if ((int32_t)(hw_millis() - frame_end) >= 0) { break; }
+      mp_update(&s_music, hw_millis());
+    }
   }
 }
 

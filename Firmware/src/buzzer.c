@@ -9,6 +9,8 @@
 
 #define TIM2_TICK_HZ 1000000UL
 
+static volatile uint32_t s_burst_left;   /* PWM periods left in a burst */
+
 void buzzer_init(void)
 {
   RCC->IOPENR  |= RCC_IOPENR_GPIOAEN;
@@ -32,6 +34,8 @@ void buzzer_init(void)
 void buzzer_on(uint32_t freq_hz)
 {
   if (freq_hz == 0U) { buzzer_off(); return; }
+  TIM2->DIER &= ~TIM_DIER_UIE;   /* a plain tone ends any burst */
+  s_burst_left = 0U;
   uint32_t arr = TIM2_TICK_HZ / freq_hz;
   if (arr < 2U) { arr = 2U; }
   TIM2->ARR  = arr - 1U;
@@ -44,7 +48,28 @@ void buzzer_on(uint32_t freq_hz)
 void buzzer_off(void)
 {
   gpio_mode(BUZZER_PORT, BUZZER_PIN, GPIO_OUT);   /* ODR = 0 -> gate low */
-  TIM2->CR1 &= ~TIM_CR1_CEN;
+  TIM2->CR1  &= ~TIM_CR1_CEN;
+  TIM2->DIER &= ~TIM_DIER_UIE;
+  s_burst_left = 0U;
+}
+
+void buzzer_burst(uint32_t freq_hz, uint32_t ms)
+{
+  uint32_t periods = (freq_hz * ms + 999U) / 1000U;
+  if ((freq_hz == 0U) || (periods == 0U)) { return; }
+  buzzer_on(freq_hz);
+  s_burst_left = periods;
+  TIM2->SR    = ~TIM_SR_UIF;
+  TIM2->DIER |= TIM_DIER_UIE;
+  NVIC_EnableIRQ(TIM2_IRQn);
+}
+
+/* Counts the PWM periods of a burst and stops the buzzer after the last. */
+void TIM2_IRQHandler(void)
+{
+  TIM2->SR = ~TIM_SR_UIF;
+  if (s_burst_left > 1U) { s_burst_left--; return; }
+  buzzer_off();
 }
 
 void buzzer_beep(uint32_t freq_hz, uint32_t ms)
