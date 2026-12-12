@@ -66,5 +66,9 @@ void        power_enter_standby(void) __attribute__((noreturn));
  * that clears PWR_SR1, so a marker in TAMP_BKP0R (kept in Shutdown) tells
  * power_wake_reason() that the reset was a Shutdown exit. Never returns. */
 void        power_enter_shutdown(void) __attribute__((noreturn));
+/* Same, but with btn1_wake false only the RTC INT can wake (BTN1 is held
+ * down, so WKUP1 would wake us at once). The marker then makes
+ * power_wake_reason() report WAKE_SHUTDOWN_RTC. */
+void        power_enter_shutdown_ex(bool btn1_wake) __attribute__((noreturn));
 
 #endif /* POWER_H */

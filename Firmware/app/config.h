@@ -45,6 +45,12 @@
 /* Buttons sit on top of the case, top left and top right. Set to 0 if BTN1
  * turns out to be the right-hand one: the on-screen hints follow this. */
 #define CFG_BTN1_IS_LEFT        1
+/* A press held this long is a button squashed in a bag, not a person: it
+ * stops counting as activity (the device can sleep). A BTN1 still down
+ * CFG_BTN1_RELEASE_WAIT_MS into going to sleep is left out of the wake-up
+ * pins, and the RTC countdown wakes us CFG_EMPTY_POLL_S later to look again. */
+#define CFG_BTN_STUCK_MS        20000U
+#define CFG_BTN1_RELEASE_WAIT_MS 2000U
 
 /* ------------------------------------------------------------ battery */
 #define CFG_BATT_FULL_MV        4150U   /* 100 % at rest */
@@ -54,6 +60,16 @@
 #define CFG_BATT_RINT_MOHM      300U    /* cell + protection FETs + wiring */
 #define CFG_BATT_CAPACITY_MAH   180U    /* LiPo on CON4 (Nika) */
 #define CFG_BATT_CHARGE_MA      100U    /* MCP73831: 1000 V / R_PROG 10k (CC phase) */
+/* Awake current model for the gauge's sag correction (appcore.c). Rough
+ * datasheet figures: measure on the board and tune.
+ *   MCU at 16 MHz with Sleep between frames, LDO, RTC          ~1.2 mA
+ *   SSD1306 charge pump and driver, display on, nothing lit      ~0.6 mA
+ *   every pixel lit at contrast 0xFF                             ~25 mA
+ *   buzzer playing (magnetic, 50 % PWM from VDD_SW, with rests)  ~25 mA */
+#define CFG_LOAD_MCU_UA         1200U
+#define CFG_LOAD_OLED_BASE_UA   600U
+#define CFG_LOAD_OLED_FULL_MA   25U
+#define CFG_LOAD_BUZZER_MA      25U
 /* Gauge behaviour, in tenths of a percent: */
 #define CFG_BATT_HYST_DPCT      20U     /* shown % lags the estimate by up to 2 % */
 #define CFG_BATT_REJUMP_DPCT    80U     /* rested at wake 8 % above shown: charged while off */
@@ -80,6 +96,7 @@
 #define CFG_UI_BOW_MS           1500U   /* frog bows after a song */
 #define CFG_UI_BURNIN_MS        60000U  /* charging screen moves this often */
 #define CFG_UI_DIM_CONTRAST     0x01U   /* charging screen panel contrast */
+#define CFG_UI_FIX_IDLE_MS      120000U /* hidden clock fix: leaves after 2 min without a press */
 
 /* ------------------------------------------------------------ frog and shows */
 #define CFG_FROG_WAKE_MS          600U    /* pop up, blink, wave */

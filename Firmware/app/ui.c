@@ -49,6 +49,7 @@ typedef struct
   uint32_t screen_ms;         /* current screen entered */
   uint32_t anim_ms;           /* menu slide / list highlight start */
   uint32_t phase_ms;          /* bow start, sleep fade start */
+  uint32_t fix_press_ms;      /* clock fix: last press (or entry) */
 } UiState;
 
 _Static_assert(sizeof(UiState) <= sizeof(((Ui *)0)->priv), "Ui.priv too small for UiState");
@@ -180,6 +181,7 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
       else
       {
         int8_t d = (ev == BTN_OK) ? -1 : 1;
+        s->fix_press_ms = now_ms;
         s->pending_adjust = (int8_t)(s->pending_adjust + d);
         s->fix_total = (int16_t)(s->fix_total + d);
       }
@@ -200,6 +202,7 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
   {
     if (s->screen == UI_SCR_PLAYING) { mp_stop(u->music); s->bowing = false; }
     s->fix_total = 0;
+    s->fix_press_ms = now_ms;
     go(u, UI_SCR_CLOCK_FIX, now_ms);
     return;
   }
@@ -307,6 +310,17 @@ void ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
   }
 }
 
+void ui_event_began(Ui *u, const UiEnv *env, uint32_t now_ms)
+{
+  UiState *s = st(u);
+  uint8_t scr = s->screen;
+  if (env->today == EVENT_NONE) { return; }
+  if ((scr == UI_SCR_EMPTY_ICON) || (scr == UI_SCR_PLEASE_CHARGE)) { return; }
+  if ((scr == UI_SCR_SHOW) && show_running(u->show)) { return; }
+  s->bowing = false;
+  start_show(u, env, now_ms);      /* stops any song; go() ends a sleep fade */
+}
+
 static uint8_t wanted_contrast(const UiState *s, const UiEnv *env, uint32_t now)
 {
   uint32_t base, scale = 256U;
@@ -361,6 +375,12 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
 
     case UI_SCR_CLOCK_FIX:
       out->busy = true;
+      if ((uint32_t)(now_ms - s->fix_press_ms) >= CFG_UI_FIX_IDLE_MS)
+      {
+        /* nobody is setting the clock (both buttons pressed in a bag?) */
+        go(u, env->clock_trusted ? UI_SCR_HOME : UI_SCR_CLOCK_ERROR, now_ms);
+        out->busy = false;
+      }
       break;
 
     case UI_SCR_LOW_NOTICE:

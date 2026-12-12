@@ -95,3 +95,15 @@ bool buttons_any_down(const Buttons *b)
 {
   return b->priv.b1.stable || b->priv.b2.stable;
 }
+
+uint32_t buttons_held_ms(const Buttons *b, uint32_t now_ms)
+{
+  uint32_t h = 0U;
+  if (b->priv.b1.stable) { h = (uint32_t)(now_ms - b->priv.b1.down_ms); }
+  if (b->priv.b2.stable)
+  {
+    uint32_t h2 = (uint32_t)(now_ms - b->priv.b2.down_ms);
+    if (h2 > h) { h = h2; }
+  }
+  return h;
+}

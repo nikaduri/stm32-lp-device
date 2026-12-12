@@ -14,7 +14,10 @@
  *     second, so N fires after (N-1, N] s. By default its clock ticks with
  *     the seconds; timer_tick_offset_ms moves its ticks within the second
  *     (the manual does not promise they line up).
- *   - INT is low while (AF and AIE) or (TF and TIE).
+ *     timer_first_long switches to the manual's own figure instead.
+ *   - INT is low while (AF and AIE) or (TF and TIE). (On the chip the
+ *     countdown's INT is only a 7.8 ms pulse; TF stays set. The board layer
+ *     and app_wake_resolve() deal with that, not the Clock.)
  *   - a power loss resets the time to 2000-01-01, sets PORF and clears the
  *     alarm and timer setup.
  *   - bus errors (the next N calls fail, or every call), and a delay per
@@ -48,6 +51,9 @@ typedef struct
   bool     timer_on;
   bool     tie;
   uint32_t timer_ms_left; /* real time until the countdown fires */
+  bool     timer_first_long;     /* the manual's timing (4.8.3): the first period
+                                  * is n s .. n s + 15.625 ms, here n s plus
+                                  * timer_tick_offset_ms % 16 */
   uint16_t timer_tick_offset_ms; /* where the 1 Hz timer clock ticks within a
                                   * second: 0 = on the seconds tick (default) */
 

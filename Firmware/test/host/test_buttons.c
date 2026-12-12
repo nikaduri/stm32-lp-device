@@ -214,3 +214,31 @@ TEST(buttons_survive_millis_wrap)
   REQUIRE(n == 1);
   CHECK_EQ_INT(BTN_BACK, ev[0]);
 }
+
+/* ------------------------------------------------------------ held time */
+TEST(buttons_held_ms_measures_the_longest_current_press)
+{
+  Buttons b; ButtonEvent ev[8];
+  buttons_init(&b, false, 0);
+  CHECK_EQ_INT(0, buttons_held_ms(&b, 0));
+  (void)feed(&b, true, false, 0, 990, ev, 0);              /* BTN1 down from t = 0 */
+  CHECK(buttons_held_ms(&b, 1000) >= 990U);
+  CHECK(buttons_held_ms(&b, 1000) <= 1000U);
+  (void)feed(&b, true, true, 990, 2000, ev, 0);            /* BTN2 joins later */
+  CHECK(buttons_held_ms(&b, 2000) >= 1990U);               /* the older press counts */
+  (void)feed(&b, false, true, 2000, 3000, ev, 0);          /* BTN1 up */
+  CHECK(buttons_held_ms(&b, 3000) <= 2010U);
+  CHECK(buttons_held_ms(&b, 3000) >= 1990U);
+  (void)feed(&b, false, false, 3000, 3200, ev, 0);
+  CHECK_EQ_INT(0, buttons_held_ms(&b, 3200));
+}
+
+TEST(buttons_held_ms_counts_the_wake_press_too)
+{
+  /* A BTN1 that woke us and never lets go (stuck in a bag) must count, or
+   * the device would never sleep. */
+  Buttons b; ButtonEvent ev[8];
+  buttons_init(&b, true, 100);
+  (void)feed(&b, true, false, 100, 60100, ev, 0);
+  CHECK(buttons_held_ms(&b, 60100) >= 60000U);
+}

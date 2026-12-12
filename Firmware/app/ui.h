@@ -113,6 +113,11 @@ void ui_init(Ui *u, Frog *frog, MusicPlayer *music, Show *show,
 void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms);
 /* The power policy's decision (PP_CHARGE_SCREEN, PP_GOODNIGHT, ...). */
 void ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms);
+/* Midnight of an event day passed while awake (clock_event_began): start
+ * today's show from whatever screen is up (a song stops, the goodnight
+ * fade is cancelled), except on the empty-battery screens. env->today and
+ * env->show_number must already be the new day's. */
+void ui_event_began(Ui *u, const UiEnv *env, uint32_t now_ms);
 void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms);
 void ui_draw(const Ui *u, const UiEnv *env, Canvas *c, uint32_t now_ms);
 

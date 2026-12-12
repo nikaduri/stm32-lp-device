@@ -102,6 +102,12 @@ const DateTime *clock_now(const Clock *c);
  * answer. */
 ClockWake   clock_wake_cause(Clock *c, EventKind *event);
 
+/* True when the alarm or the countdown has fired (AF or TF set), without
+ * clearing anything; false also when the RTC does not answer. The app uses
+ * it to tell an RTC wake from a BTN1 wake when the MCU's wake-up flags did
+ * not survive Shutdown and the countdown's 7.8 ms INT pulse is already over. */
+bool        clock_rtc_fired(Clock *c);
+
 /* True once when a clock_refresh() while awake crossed 00:00 of an event
  * day (the previous trusted read was before it). Reports it and clears it. */
 bool        clock_event_began(Clock *c, EventKind *kind);
@@ -123,7 +129,9 @@ ClockStatus clock_adjust_minutes(Clock *c, int16_t minutes);
  * If an event began since the app last called clock_event_began() (midnight
  * passed on the way to sleep), it also starts a 1 s countdown, so the event
  * comes back at once as an RTC wake with CLOCK_WAKE_EVENT.
- * Returns 0, or <0 when an RTC call failed. */
+ * Returns 0, or <0 when an RTC call failed.
+ * (The countdown's first period is n s .. n s + 15.6 ms on the chip, manual
+ * 4.8.3, so every countdown here fires at or after the second it was set for.) */
 int         clock_arm_for_sleep(Clock *c, bool battery_empty);
 
 #endif /* APP_CLOCK_H */

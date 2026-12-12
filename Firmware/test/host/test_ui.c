@@ -810,3 +810,106 @@ TEST(ui_frames_respect_the_colour_split)
   render(r, NULL);
   CHECK_EQ_INT(0, straddles());   /* clock fix */
 }
+
+/* ------------------------------------------------------------ midnight while awake */
+/* Sets today's event as the app does after clock_event_began, and tells the Ui. */
+static void midnight(Rig *r, EventKind k, uint16_t number)
+{
+  r->env.today = k;
+  r->env.show_number = number;
+  ui_event_began(&r->ui, &r->env, r->now);
+  step(r, CFG_FRAME_MS);
+}
+
+TEST(ui_event_began_starts_the_show_from_home)
+{
+  Rig *r = home();
+  midnight(r, EVENT_BIRTHDAY, 22U);
+  CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
+  CHECK_EQ_INT(EVENT_BIRTHDAY, r->show.kind);
+  CHECK_EQ_INT(22, r->show.number);
+  CHECK(r->out.busy);
+}
+
+TEST(ui_event_began_interrupts_a_song_menu_and_goodnight)
+{
+  Rig *r = home();
+  press(r, BTN_NEXT);                                   /* menu: Music */
+  press(r, BTN_OK);                                     /* music list */
+  press(r, BTN_OK);                                     /* Lonely Day */
+  REQUIRE(ui_screen(&r->ui) == UI_SCR_PLAYING);
+  midnight(r, EVENT_NEW_YEAR, 2027U);
+  CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
+  CHECK_EQ_INT(EVENT_NEW_YEAR, r->show.kind);
+  CHECK(r->xmas_set);
+
+  r = home();
+  press(r, BTN_NEXT);
+  REQUIRE(ui_screen(&r->ui) == UI_SCR_MENU);
+  midnight(r, EVENT_BIRTHDAY, 23U);
+  CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
+
+  r = home();
+  ui_power_action(&r->ui, PP_GOODNIGHT, r->now);
+  step(r, 1000U);
+  REQUIRE(ui_screen(&r->ui) == UI_SCR_GOODNIGHT);
+  midnight(r, EVENT_BIRTHDAY, 23U);
+  CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
+  step(r, 3000U);
+  CHECK(!r->slept);                                     /* the fade to sleep was cancelled */
+}
+
+TEST(ui_event_began_never_on_an_empty_battery)
+{
+  UiEnv e;
+  env_normal(&e);
+  e.battery_state = BATT_EMPTY;
+  e.battery_percent = 0U;
+  Rig *r = rig_start(UI_START_PLEASE_CHARGE, &e);
+  step(r, 200U);
+  midnight(r, EVENT_BIRTHDAY, 22U);
+  CHECK_EQ_INT(UI_SCR_PLEASE_CHARGE, ui_screen(&r->ui));
+  r = rig_start(UI_START_EMPTY_ICON, &e);
+  step(r, 200U);
+  midnight(r, EVENT_BIRTHDAY, 22U);
+  CHECK_EQ_INT(UI_SCR_EMPTY_ICON, ui_screen(&r->ui));
+}
+
+TEST(ui_event_began_without_an_event_changes_nothing)
+{
+  Rig *r = home();
+  midnight(r, EVENT_NONE, 0U);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+}
+
+/* ------------------------------------------------------------ clock fix idle */
+TEST(ui_clock_fix_gives_up_after_a_long_idle)
+{
+  /* Both buttons pressed in a bag must not keep the device awake for ever:
+   * the hidden screen leaves by itself after CFG_UI_FIX_IDLE_MS without a press. */
+  Rig *r = home();
+  press(r, BTN_SECRET);
+  REQUIRE(ui_screen(&r->ui) == UI_SCR_CLOCK_FIX);
+  step(r, CFG_UI_FIX_IDLE_MS / 2U);
+  press(r, BTN_NEXT);                                   /* a press restarts the wait */
+  step(r, CFG_UI_FIX_IDLE_MS - 1000U);
+  CHECK_EQ_INT(UI_SCR_CLOCK_FIX, ui_screen(&r->ui));
+  CHECK(r->out.busy);
+  step(r, 2000U);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+  CHECK(!r->out.busy);
+  CHECK_EQ_INT(1, r->clock_adjust);
+}
+
+TEST(ui_clock_fix_idle_returns_to_clock_error_when_untrusted)
+{
+  UiEnv e;
+  env_normal(&e);
+  e.clock_trusted = false;
+  Rig *r = rig_start(UI_START_CLOCK_ERROR, &e);
+  step(r, 500U);
+  press(r, BTN_SECRET);
+  REQUIRE(ui_screen(&r->ui) == UI_SCR_CLOCK_FIX);
+  step(r, CFG_UI_FIX_IDLE_MS + 1000U);
+  CHECK_EQ_INT(UI_SCR_CLOCK_ERROR, ui_screen(&r->ui));
+}

@@ -34,7 +34,15 @@ PowerAction pp_update(PowerPolicy *p, uint32_t now_ms, BattState s, bool busy)
     return PP_EMPTY_SHUTDOWN;
   }
 
-  if (busy) { p->last_activity_ms = now_ms; return PP_STAY; }
+  if (busy)
+  {
+    /* busy (song, show, clock fix) counts like activity: when it ends, a
+     * new idle stretch starts, even if goodnight was sent before it began */
+    p->last_activity_ms   = now_ms;
+    p->charge_screen_sent = false;
+    p->goodnight_sent     = false;
+    return PP_STAY;
+  }
   idle = (uint32_t)(now_ms - p->last_activity_ms);
 
   if ((s == BATT_CHARGING) || (s == BATT_FULL))

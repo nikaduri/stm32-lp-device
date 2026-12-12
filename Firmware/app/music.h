@@ -86,6 +86,11 @@ bool     mp_note_started(const MusicPlayer *p);         /* a note began in the l
 /* A short UI click (about 2 ms) unless a song is playing. */
 void     mp_click(MusicPlayer *p, uint32_t now_ms);
 
+/* The frog's giggle (a boop on the home screen): a few high chirps, about
+ * 0.3 s. Played like a tiny song, so mp_is_playing() is true meanwhile.
+ * Ignored while a real song plays; a new giggle restarts a running one. */
+void     mp_giggle(MusicPlayer *p, uint32_t now_ms);
+
 /* When the player next needs an mp_update() to keep exact time: the next
  * note change or the end of a click, or `limit_ms` if that comes first (or
  * nothing is pending). The main loop sleeps until min(frame end, this) and

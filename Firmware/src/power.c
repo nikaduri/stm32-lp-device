@@ -13,6 +13,7 @@
 #define VBAT_DIVIDER   2UL     /* R2 = R3 = 100k */
 #define VBAT_SETTLE_MS 10U     /* U3 turn-on + C2 10 nF through 50k */
 #define SHUTDOWN_MAGIC 0x53485554UL   /* "SHUT" in TAMP_BKP0R */
+#define SHUTDOWN_RTC_ONLY_MAGIC 0x53485452UL   /* "SHTR": BTN1 was not a wake-up pin */
 
 /* Waits in Sleep mode (SysTick wakes the core every 1 ms) instead of
  * spinning: same timing as delay_ms() at a fraction of the current. */
@@ -76,6 +77,12 @@ wake_t power_wake_reason(uint32_t *rcc_csr)
     if ((PWR->SR1 & PWR_SR1_WUF1) != 0U)      { w = WAKE_STANDBY_BTN1; }
     else if ((PWR->SR1 & PWR_SR1_WUF4) != 0U) { w = WAKE_STANDBY_RTC; }
     else                                      { w = WAKE_STANDBY_OTHER; }
+  }
+  else if (TAMP->BKP0R == SHUTDOWN_RTC_ONLY_MAGIC)
+  {
+    /* Only WKUP4 was armed: whatever the flags say, it was the RTC (or a
+     * refused entry, which the caller handles like any RTC wake). */
+    w = WAKE_SHUTDOWN_RTC;
   }
   else if (TAMP->BKP0R == SHUTDOWN_MAGIC)
   {
@@ -200,14 +207,16 @@ void power_enter_standby(void)
 
 /* ---------------------------------------------------------------- shutdown */
 
-void power_enter_shutdown(void)
+void power_enter_shutdown(void) { power_enter_shutdown_ex(true); }
+
+void power_enter_shutdown_ex(bool btn1_wake)
 {
   log_flush();
   adc_deinit();
   __disable_irq();
 
   RCC->APBENR1 |= RCC_APBENR1_PWREN | RCC_APBENR1_RTCAPBEN;
-  backup_write(SHUTDOWN_MAGIC);
+  backup_write(btn1_wake ? SHUTDOWN_MAGIC : SHUTDOWN_RTC_ONLY_MAGIC);
 
   /* Pulls held in Shutdown (the GPIO registers are off):
    *   PA0 BTN1 and PA2 RTC INT up: the wake-up pins idle high, and there is
@@ -215,8 +224,10 @@ void power_enter_shutdown(void)
    *   PA3 buzzer gate, PA4 VDD_SW_EN, PA5 VBAT_MEAS_EN down: they already
    *     have 1M pull-downs, this just makes "off" certain. Nothing drives
    *     them, so no current.
-   * Everything else stays floating (Hi-Z, input buffers off in Shutdown). */
-  PWR->PUCRA = PWR_PUCRA_PU0 | PWR_PUCRA_PU2;
+   * Everything else stays floating (Hi-Z, input buffers off in Shutdown).
+   * A held BTN1 that is not a wake-up pin gets no pull-up: it would draw
+   * about 75 uA into the button for the whole sleep. */
+  PWR->PUCRA = (btn1_wake ? PWR_PUCRA_PU0 : 0U) | PWR_PUCRA_PU2;
   PWR->PDCRA = PWR_PDCRA_PD3 | PWR_PDCRA_PD4 | PWR_PDCRA_PD5;
   PWR->PUCRB = 0U;
   PWR->PDCRB = 0U;
@@ -231,7 +242,7 @@ void power_enter_shutdown(void)
   PWR->CR4 |= PWR_CR4_WP1 | PWR_CR4_WP4;
   PWR->SCR  = PWR_SCR_CSBF | PWR_SCR_CWUF1 | PWR_SCR_CWUF2 | PWR_SCR_CWUF3 | PWR_SCR_CWUF4
             | PWR_SCR_CWUF5 | PWR_SCR_CWUF7;
-  PWR->CR3 |= PWR_CR3_EWUP1 | PWR_CR3_EWUP4;
+  PWR->CR3 |= (btn1_wake ? PWR_CR3_EWUP1 : 0U) | PWR_CR3_EWUP4;
 
   /* LPMS = 1xx: Shutdown */
   PWR->CR1 = (PWR->CR1 & ~PWR_CR1_LPMS) | PWR_CR1_LPMS_2;

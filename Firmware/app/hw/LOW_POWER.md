@@ -9,7 +9,7 @@ cannot (PA15 and PA9 are not wake-up pins).
 | Part | State in Shutdown | Typical draw |
 |---|---|---|
 | STM32U031 (U1) | Shutdown, PA0/PA2 pull-ups held (no current while released) | 16 nA (datasheet, 25 °C, 3 V) |
-| RV-3028 (U2) | timekeeping from +3 V, INT high | 45 nA |
+| RV-3028 (U2) | timekeeping from +3 V, INT high, backup switch-over on (DSM), CLKOUT off | 95 nA (DSM) |
 | TPS7A0230 LDO (U5) | always on, almost no load | 25 nA |
 | TPS22860 x2 (U3, U4) | off (1M pull-downs R6, R7, plus PWR pull-downs) | a few nA |
 | OLED, buzzer, I2C pull-ups, VBAT divider | unpowered (VDD_SW and U3 off) | 0 |
@@ -50,3 +50,13 @@ If the reading is much higher than this:
 * **Hundreds of µA:** the MCU did not reach Shutdown (a debugger is attached, or a
   wake-up pin was active at entry; the firmware then resets and tries again).
 * **About 1–2 mA:** VDD_SW (PA4) stayed on, so the OLED is still powered.
+
+## Things the firmware does for the sleep current
+
+* The RV-3028 leaves the factory with CLKOUT running at 32.768 kHz, which costs about 1 µA
+  (C × V × f). The first `make settime` turns it off for good (EEPROM 35h: CLKOE = 0, FD = 111),
+  together with the coin-cell switch-over (EEPROM 37h). Before that first run, expect about 1 µA
+  more on the +3 V domain.
+* A BTN1 held down when the device goes to sleep would keep WKUP1 low and draw 75 µA through
+  the pull-up. The firmware then sleeps with BTN1 out of the wake-up pins and its pull-up off,
+  and the RTC countdown wakes it once a minute to look again.

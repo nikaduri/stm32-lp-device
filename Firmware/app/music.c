@@ -180,6 +180,20 @@ void mp_click(MusicPlayer *p, uint32_t now_ms)
   p->priv[P_CLICK]  = now_ms + CLICK_MS;
 }
 
+/* G7 . E7 . A7 . G7-: "hee hee hee", 40 ms steps, around 2.6..3.5 kHz. */
+#define GIG(pitch, dcode) (uint8_t)(((pitch) << 3) | (dcode))
+static const uint8_t k_giggle_notes[] =
+{
+  GIG(8, 0), GIG(0, 0), GIG(5, 0), GIG(0, 0), GIG(10, 0), GIG(0, 0), GIG(8, 1),
+};
+static const SongDef k_giggle = { "giggle", k_giggle_notes, sizeof(k_giggle_notes), 40U, 96U, 4U };
+
+void mp_giggle(MusicPlayer *p, uint32_t now_ms)
+{
+  if (p->playing && (p->priv_song != (const void *)&k_giggle)) { return; }
+  mp_play_def(p, &k_giggle, now_ms);
+}
+
 static uint32_t earlier(uint32_t a, uint32_t b) { return ((int32_t)(a - b) < 0) ? a : b; }
 
 uint32_t mp_next_event_ms(const MusicPlayer *p, uint32_t limit_ms)

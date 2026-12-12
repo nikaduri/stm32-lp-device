@@ -41,9 +41,14 @@ ChargerState hw_charger(void);
 uint32_t     hw_millis(void);
 void         hw_sleep_until(uint32_t ms);   /* low-power wait (Sleep mode + SysTick) */
 uint32_t     hw_entropy(void);              /* ADC noise etc. for rng seeds */
-/* Rails off, wake-up pins WKUP1 (BTN1) and WKUP4 (RTC INT) armed, Shutdown
- * mode. Arm the RTC and save the settings first. Never returns. */
-void         hw_shutdown(void) __attribute__((noreturn));
+/* Waits (Sleep mode) up to `max_ms` for BTN1 to be released, so the next
+ * press is a clean edge. Returns true when it is up. */
+bool         hw_wait_btn1_release(uint32_t max_ms);
+/* Rails off, wake-up pins armed, Shutdown mode. Arm the RTC and save the
+ * settings first. `btn1_wake` false leaves BTN1 out (it is held down and
+ * would wake us at once): only the RTC INT (WKUP4) wakes, and that wake is
+ * reported as HW_WAKE_RTC. Never returns. */
+void         hw_shutdown(bool btn1_wake) __attribute__((noreturn));
 
 /* hw_rtc.c */
 const RtcPort  *hw_rtc_port(void);

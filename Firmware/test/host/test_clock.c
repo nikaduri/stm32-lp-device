@@ -481,3 +481,74 @@ TEST(clock_event_began_needs_the_event_day)
   CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));
   CHECK(!clock_event_began(&c, &k));
 }
+
+/* ------------------------------------------------------------ manual timer timing */
+/* The application manual (4.8.3) gives the 1 Hz countdown's first period as
+ * n s .. n s + 15.625 ms, not the shorter (n-1, n] the other tests use. The
+ * midnight race must hold with that timing too. */
+TEST(clock_sleeping_just_before_midnight_with_the_manual_countdown_timing)
+{
+  int cases = 0;
+  for (uint16_t off = 0U; off < 16U; off = (uint16_t)(off + 5U))
+  for (int before = 1; before <= 12; before++)
+  for (uint16_t phase = 0U; phase < 1000U; phase = (uint16_t)(phase + 250U))
+  {
+    DateTime t = mk(2031, 1, 1, 0, 0, 0), now;
+    EventKind k = EVENT_NONE;
+    REQUIRE(dt_add_seconds(&t, -before));
+    boot(&t);
+    f.timer_first_long = true;
+    f.timer_tick_offset_ms = off;
+    f.phase_ms = phase;
+    f.ms_per_call = 3U;
+    (void)clock_refresh(&c);
+    REQUIRE(clock_today_event(&c) == EVENT_NONE);
+    REQUIRE(clock_arm_for_sleep(&c, false) == 0);
+    f.ms_per_call = 0U;
+    REQUIRE(fake_rtc_sleep_until_int(&f, 120000U));
+    fake_rtc_now(&f, &now);
+    CHECK_EQ_INT(1, now.day); CHECK_EQ_INT(0, now.hour); CHECK_EQ_INT(0, now.minute);
+    CHECK(now.second <= 3U);
+    fake_rtc_advance_ms(&f, 300U);
+    clock_init(&c, &f.port);
+    (void)clock_refresh(&c);
+    CHECK(clock_rtc_fired(&c));
+    CHECK_EQ_INT(CLOCK_WAKE_EVENT, clock_wake_cause(&c, &k));
+    CHECK_EQ_INT(EVENT_NEW_YEAR, k);
+    cases++;
+  }
+  CHECK_EQ_INT(4 * 12 * 4, cases);
+}
+
+TEST(clock_manual_timing_poll_is_never_early)
+{
+  DateTime t = mk(2027, 6, 1, 10, 0, 0);
+  boot(&t);
+  f.timer_first_long = true;
+  f.timer_tick_offset_ms = 15U;
+  (void)clock_refresh(&c);
+  REQUIRE(clock_arm_for_sleep(&c, true) == 0);
+  CHECK(fake_rtc_sleep_until_int(&f, 61000U));
+  CHECK(f.elapsed_ms >= 60000U && f.elapsed_ms <= 60016U);
+}
+
+/* ------------------------------------------------------------ peeking at the flags */
+TEST(clock_rtc_fired_peeks_without_clearing)
+{
+  DateTime t = mk(2027, 6, 1, 10, 0, 0);
+  EventKind k;
+  boot(&t);
+  (void)clock_refresh(&c);
+  CHECK(!clock_rtc_fired(&c));
+  f.flags |= RTC_FLAG_TF;
+  CHECK(clock_rtc_fired(&c));
+  CHECK(clock_rtc_fired(&c));                         /* still set: only a peek */
+  CHECK_EQ_INT(CLOCK_WAKE_POLL, clock_wake_cause(&c, &k));
+  CHECK(!clock_rtc_fired(&c));
+  f.flags |= RTC_FLAG_AF;
+  CHECK(clock_rtc_fired(&c));
+  f.flags = RTC_FLAG_BSF | RTC_FLAG_UF;               /* other flags are not a wake */
+  CHECK(!clock_rtc_fired(&c));
+  f.dead = true;
+  CHECK(!clock_rtc_fired(&c));                        /* no answer: not proof of an RTC wake */
+}

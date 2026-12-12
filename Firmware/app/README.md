@@ -38,7 +38,7 @@ make settime             # RTC := NTP time in Georgia (UTC+4), over SWD
 | MusicPlayer, songs | `music.*`, `song_data.c`, `hw/hw_tone.c`, `src/buzzer.c` | Music |
 | Canvas, fonts, Ui | `gfx.*`, `gfx_font.c`, `ui.*`, `hw/hw_display.c`, `src/ssd1306.c` | Graphics and UI |
 | Frog, Show | `frog.*`, `show.*`, `tools/img2c.py`, art | Frog and shows |
-| Main loop | `hw/app_main.c`, `config.h` | Integration |
+| Main loop and its decisions | `hw/app_main.c`, `appcore.*`, `config.h` | Integration |
 
 ## Graphics and UI notes
 
@@ -71,12 +71,24 @@ make settime             # RTC := NTP time in Georgia (UTC+4), over SWD
 * Tests: `make test FILTER=clock_sim` runs the 2026..2099 sleep/wake simulations on the
   simulated RV-3028 in `test/host/fake_rtc.c`.
 
-## How one wake-up runs (`hw/app_main.c`)
+## How one wake-up runs (`hw/app_main.c`, decisions in `appcore.c`)
 
-1. Boot and wake reason (cold, BTN1, RTC).
+1. Boot and wake reason (cold, BTN1, RTC). The countdown's INT is only a 7.8 ms pulse, so when
+   Shutdown wiped the wake-up flags a countdown wake can look like BTN1: with BTN1 up and AF/TF
+   set in the RV-3028 it counts as an RTC wake (`app_wake_resolve`, `clock_rtc_fired`).
 2. VDD_SW on, settings from the RV-3028, clock read and validated.
-3. RTC wakes that are not a real event (the monthly false alarm, the empty-battery USB poll
-   without USB) go straight back to Shutdown with the screen off.
+3. RTC wakes that need no screen (the monthly false alarm, the USB poll without USB, an event on
+   an empty battery) go straight back to Shutdown with the screen off (`app_wake_is_silent`).
 4. Rested battery reading before the OLED and buzzer turn on.
-5. First screen chosen, then the 30 fps loop until the Ui asks to sleep.
-6. Settings saved, RTC alarm (and the poll countdown at 0 %) armed, Shutdown.
+5. First screen chosen (`app_choose_start`), then the 30 fps loop until the Ui asks to sleep.
+   Once a second: clock refresh, and a loaded battery reading with the current estimated from
+   panel contrast, lit pixels and the buzzer (`app_load_ma`, constants `CFG_LOAD_*`).
+   If midnight of an event day passes while awake, `clock_event_began` reports it and
+   `ui_event_began` starts the show. A boop's giggle plays through `mp_giggle`.
+6. Settings saved, then up to 2 s for BTN1 to be let go. If it is still down (a button squashed
+   in a bag), BTN1 is left out of the wake-up pins and the RTC countdown wakes the device a minute
+   later to look again. RTC alarm (and the countdown) armed, Shutdown.
+
+A held button keeps the device awake only for `CFG_BTN_STUCK_MS` (20 s), and the hidden clock
+fix screen leaves by itself after 2 minutes without a press, so nothing pressed in a bag can keep
+the screen on for hours.

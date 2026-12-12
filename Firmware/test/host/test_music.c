@@ -371,3 +371,42 @@ TEST(music_export_wav)
     printf("  wrote %s (%s)\n", path, song_title((SongId)i));
   }
 }
+
+/* ------------------------------------------------------------ the frog's giggle */
+TEST(music_giggle_is_a_short_high_chirp)
+{
+  MusicPlayer p;
+  int notes = 0;
+  uint32_t last_on = 0U;
+  fake_reset();
+  mp_init(&p, &k_port_click);
+  mp_giggle(&p, 0U);
+  CHECK(mp_is_playing(&p));
+  run(&p, 0U, 1000U);
+  CHECK(!mp_is_playing(&p));
+  CHECK_EQ_INT(0, F.sounding);
+  for (int i = 0; i < F.n; i++)
+  {
+    if (F.ev[i].hz != 0U)
+    {
+      notes++;
+      last_on = F.ev[i].t;
+      CHECK(F.ev[i].hz >= 1000U && F.ev[i].hz <= 4500U);  /* where the buzzer is loud */
+    }
+  }
+  CHECK(notes >= 3);
+  CHECK(last_on < 600U);                                /* short: under 0.6 s */
+}
+
+TEST(music_giggle_never_interrupts_a_song)
+{
+  MusicPlayer p;
+  fake_reset();
+  mp_init(&p, &k_port_click);
+  mp_play(&p, SONG_LONELY_DAY, 0U);
+  run(&p, 0U, 50U);
+  mp_giggle(&p, 50U);
+  CHECK_EQ_INT(SONG_LONELY_DAY, p.song);
+  CHECK(mp_is_playing(&p));
+  CHECK(mp_elapsed_ms(&p, 60U) == 60U);                  /* still the song, from its start */
+}

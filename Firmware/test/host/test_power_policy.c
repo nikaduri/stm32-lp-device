@@ -119,3 +119,27 @@ TEST(pp_survives_millis_wrap)
   CHECK_EQ_INT(PP_STAY, pp_update(&p, t0 + 29000U, BATT_NORMAL, false));
   CHECK_EQ_INT(PP_GOODNIGHT, pp_update(&p, t0 + 30000U, BATT_NORMAL, false));
 }
+
+TEST(pp_busy_after_goodnight_starts_a_fresh_stretch)
+{
+  /* Goodnight was sent, then something made the device busy without a
+   * press (midnight began a show during the yawn). After the show the
+   * device must still go to sleep after a full timeout. */
+  PowerPolicy p; uint32_t when = 0; int n;
+  pp_init(&p, 0);
+  CHECK_EQ_INT(PP_GOODNIGHT, run(&p, 0, 31000, BATT_NORMAL, false, &when, &n));
+  CHECK_EQ_INT(PP_STAY, run(&p, 31000, 90000, BATT_NORMAL, true, &when, &n));
+  CHECK_EQ_INT(PP_GOODNIGHT, run(&p, 90000, 130000, BATT_NORMAL, false, &when, &n));
+  CHECK_EQ_INT(1, n);
+  CHECK(when >= 90000 + 30000 - 33 && when < 90000 + 30000 + 33);
+}
+
+TEST(pp_busy_after_charge_screen_starts_a_fresh_stretch)
+{
+  PowerPolicy p; uint32_t when = 0; int n;
+  pp_init(&p, 0);
+  CHECK_EQ_INT(PP_CHARGE_SCREEN, run(&p, 0, 31000, BATT_CHARGING, false, &when, &n));
+  CHECK_EQ_INT(PP_STAY, run(&p, 31000, 40000, BATT_CHARGING, true, &when, &n));
+  CHECK_EQ_INT(PP_CHARGE_SCREEN, run(&p, 40000, 80000, BATT_CHARGING, false, &when, &n));
+  CHECK_EQ_INT(1, n);
+}

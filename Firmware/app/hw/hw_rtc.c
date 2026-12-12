@@ -42,8 +42,8 @@ static int set_time(void *ctx, const DateTime *t)
   int st;
   (void)ctx;
   if (!dt_is_valid(t)) { return -4; }
-  /* 24 h mode and the coin cell switch-over (EEPROM only if it differs). */
-  st = RV3028_ConfigureBackup(&ee_written);
+  /* 24 h mode first (one register, no EEPROM), so the hours are read right. */
+  st = RV3028_UpdateBits(RV3028_REG_CTRL2, RV3028_CTRL2_12_24, 0x00U);
   if (st != 0) { return st; }
   r[0] = dt_bin_to_bcd(t->second);
   r[1] = dt_bin_to_bcd(t->minute);
@@ -52,8 +52,13 @@ static int set_time(void *ctx, const DateTime *t)
   r[4] = dt_bin_to_bcd(t->day);
   r[5] = dt_bin_to_bcd(t->month);
   r[6] = dt_bin_to_bcd((uint8_t)(t->year - 2000U));
-  /* Writing the Seconds register also resets the 1 Hz prescaler. */
-  return RV3028_Write(RV3028_REG_SECONDS, r, sizeof(r));
+  /* Writing the Seconds register also resets the 1 Hz prescaler. The time
+   * goes in first: the EEPROM update below can take ~100 ms (first run
+   * only), which must not make the clock late. */
+  st = RV3028_Write(RV3028_REG_SECONDS, r, sizeof(r));
+  if (st != 0) { return st; }
+  /* Coin cell switch-over and CLKOUT off (EEPROM only if it differs). */
+  return RV3028_ConfigureBackup(&ee_written);
 }
 
 static int get_flags(void *ctx, uint8_t *f)

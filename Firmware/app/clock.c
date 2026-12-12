@@ -164,6 +164,13 @@ ClockWake clock_wake_cause(Clock *c, EventKind *event)
   return ((fired & RTC_FLAG_TF) != 0U) ? CLOCK_WAKE_POLL : CLOCK_WAKE_FALSE_ALARM;
 }
 
+bool clock_rtc_fired(Clock *c)
+{
+  uint8_t flags = 0U;
+  if (rtc_get_flags(c->rtc, &flags) != 0) { return false; }
+  return (flags & (RTC_FLAG_AF | RTC_FLAG_TF)) != 0U;
+}
+
 /* ------------------------------------------------------------ arming */
 /* Arms the RTC for the trusted time c->now. `poll` keeps the USB poll
  * countdown going (battery empty); `poll` false stops it unless the near
@@ -189,8 +196,9 @@ static int arm(Clock *c, bool poll, bool touch_countdown)
 
     if (touch_countdown && !poll && (delta <= CFG_EVENT_NEAR_S))
     {
-      /* Countdown N fires (N-1, N] s after it starts, and the true time is
-       * at most `delta` s before the start: N = delta + 1 is never early. */
+      /* Countdown N fires no earlier than N-1 s after it starts (the chip:
+       * N .. N + 15.6 ms), and the true time is at most `delta` s before the
+       * start: N = delta + 1 is never early. */
       if (rtc_start_countdown(p, (uint16_t)(delta + 1U)) != 0) { rc = -1; }
       countdown_used = true;
       if (cal_next_event(&start, &after, &k))

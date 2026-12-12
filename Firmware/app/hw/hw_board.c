@@ -17,7 +17,6 @@
 #include "buzzer.h"
 #include "adc.h"
 
-#define BTN1_RELEASE_WAIT_MS 2000U   /* before Shutdown: let go of BTN1 */
 
 static void wait_ms(uint32_t ms)
 {
@@ -82,18 +81,16 @@ void hw_sleep_until(uint32_t ms)
   while ((int32_t)(ms - millis()) > 0) { __WFI(); }
 }
 
-void hw_shutdown(void)
+bool hw_wait_btn1_release(uint32_t max_ms)
 {
-  uint32_t t0;
+  uint32_t t0 = millis();
+  while (btn1_pressed() && ((millis() - t0) < max_ms)) { __WFI(); }
+  return !btn1_pressed();
+}
 
+void hw_shutdown(bool btn1_wake)
+{
   buzzer_off();
   power_vdd_sw(false);   /* OLED, I2C pull-ups, buzzer supply off; I2C pins analog */
-
-  /* A held BTN1 keeps WKUP1 low: wait for the release so the next press is
-   * a clean falling edge (and the pull-up does not draw 75 uA meanwhile).
-   * If it is stuck, sleep anyway: the RTC still works. */
-  t0 = millis();
-  while (btn1_pressed() && ((millis() - t0) < BTN1_RELEASE_WAIT_MS)) { __WFI(); }
-
-  power_enter_shutdown();
+  power_enter_shutdown_ex(btn1_wake);
 }

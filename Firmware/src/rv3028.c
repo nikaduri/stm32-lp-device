@@ -93,8 +93,8 @@ static int rv3028_wait_ee_idle(void)
 int RV3028_ConfigureBackup(bool *eeprom_written)
 {
   int st;
-  uint8_t cur;
-  uint8_t want;
+  uint8_t cur_bkp, cur_clk;
+  uint8_t want_bkp, want_clk;
 
   *eeprom_written = false;
 
@@ -102,21 +102,31 @@ int RV3028_ConfigureBackup(bool *eeprom_written)
   st = RV3028_UpdateBits(RV3028_REG_CTRL2, RV3028_CTRL2_12_24, 0x00U);
   if (st != 0) { return st; }
 
-  st = RV3028_ReadReg(RV3028_REG_EE_BACKUP, &cur);
+  st = RV3028_ReadReg(RV3028_REG_EE_BACKUP, &cur_bkp);
+  if (st == 0) { st = RV3028_ReadReg(RV3028_REG_EE_CLKOUT, &cur_clk); }
   if (st != 0) { return st; }
 
   /* Keep EEOffset[0] (bit 7) and TCR; trickle charger OFF (BT1 is a primary
    * cell), FEDE=1 (manual: always 1), BSM = direct switching (a 1.5 V cell is
    * below the 2.0 V threshold of level switching mode), no BSIE. */
-  want = (uint8_t)((cur & 0x83U) | RV3028_BKP_FEDE | RV3028_BKP_BSM_DSM);
-  want &= (uint8_t)~(RV3028_BKP_TCE | RV3028_BKP_BSIE);
-  if (want == cur) { return 0; }
+  want_bkp = (uint8_t)((cur_bkp & 0x83U) | RV3028_BKP_FEDE | RV3028_BKP_BSM_DSM);
+  want_bkp &= (uint8_t)~(RV3028_BKP_TCE | RV3028_BKP_BSIE);
 
-  /* EEPROM update procedure (App manual 4.6): EERD=1, write RAM mirror,
-   * EECMD=00h then 11h, wait EEbusy=0, EERD=0. */
+  /* CLKOUT is not used on this board, but it leaves the factory running at
+   * 32.768 kHz, which costs about 1 uA (manual: IDD = C x V x f), ten times
+   * the rest of the 3 V domain in Shutdown. Off: CLKOE = 0 and FD = 111.
+   * PORIE stays as it is (0: no interrupt on power-on reset). */
+  want_clk = (uint8_t)((cur_clk & (uint8_t)~(RV3028_CLK_CLKOE | RV3028_CLK_FD_MASK)) | RV3028_CLK_FD_OFF);
+
+  if ((want_bkp == cur_bkp) && (want_clk == cur_clk)) { return 0; }
+
+  /* EEPROM update procedure (App manual 4.6): EERD=1, write the RAM
+   * mirrors, EECMD=00h then 11h (update all configuration EEPROM), wait
+   * EEbusy=0, EERD=0. The RAM mirrors act at once. */
   st = RV3028_UpdateBits(RV3028_REG_CTRL1, RV3028_CTRL1_EERD, RV3028_CTRL1_EERD);
   if (st == 0) { st = rv3028_wait_ee_idle(); }
-  if (st == 0) { st = RV3028_WriteReg(RV3028_REG_EE_BACKUP, want); }
+  if (st == 0) { st = RV3028_WriteReg(RV3028_REG_EE_BACKUP, want_bkp); }
+  if (st == 0) { st = RV3028_WriteReg(RV3028_REG_EE_CLKOUT, want_clk); }
   if (st == 0) { st = RV3028_WriteReg(RV3028_REG_EECMD, 0x00U); }
   if (st == 0) { st = RV3028_WriteReg(RV3028_REG_EECMD, 0x11U); }
   if (st == 0) { delay_ms(70U); st = rv3028_wait_ee_idle(); }

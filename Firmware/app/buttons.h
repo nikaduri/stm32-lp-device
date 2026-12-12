@@ -66,5 +66,9 @@ ButtonEvent buttons_update(Buttons *b, bool btn1_down, bool btn2_down, uint32_t 
 
 /* True while any button is down (keeps the idle timer from expiring). */
 bool        buttons_any_down(const Buttons *b);
+/* How long the oldest button still down has been held (0 when none),
+ * the wake press included. The app stops counting a hold as activity after
+ * CFG_BTN_STUCK_MS, so a button pressed in a bag cannot keep it awake. */
+uint32_t    buttons_held_ms(const Buttons *b, uint32_t now_ms);
 
 #endif /* APP_BUTTONS_H */

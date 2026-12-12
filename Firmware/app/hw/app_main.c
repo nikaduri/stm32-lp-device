@@ -3,21 +3,22 @@
  * @brief   Application entry point: one wake-up = one run of main(), which
  *          always ends in Shutdown (wake-up from Shutdown is a reset).
  *
- * Owner: integration (the last workstream). This skeleton already wires
- * every module in the agreed order, so each workstream can try its part on
- * the board with `make app` as soon as its module is real.
+ * Owner: integration. The decisions live in app/appcore.c (host-tested);
+ * this file only wires them to the hardware.
  *
- *  1. Boot, find out why we woke (cold, BTN1, RTC).
+ *  1. Boot, find out why we woke (cold, BTN1, RTC). A countdown wake can
+ *     look like BTN1 (its INT is a 7.8 ms pulse): the RTC flags decide.
  *  2. VDD_SW on, load settings, read and validate the clock.
- *  3. An RTC wake that is not a real event (monthly false alarm, or the
- *     empty-battery USB poll without USB): back to Shutdown, screen off.
+ *  3. An RTC wake that needs no screen (monthly false alarm, the USB poll
+ *     without USB, an event on an empty battery): back to Shutdown.
  *  4. Rested battery reading BEFORE the OLED and buzzer turn on.
  *  5. Choose the first screen, then run the 30 fps loop until the Ui asks
- *     to sleep.
- *  6. Save settings, arm the RTC, Shutdown.
+ *     to sleep. Midnight of an event day while awake starts the show.
+ *  6. Save settings, wait for BTN1 to be let go, arm the RTC, Shutdown.
  */
 #include "hw.h"
 #include "../config.h"
+#include "../appcore.h"
 #include "../buttons.h"
 #include "../power_policy.h"
 #include "../ui.h"
@@ -35,29 +36,33 @@ static Frog         s_frog;
 static Show         s_show;
 static Ui           s_ui;
 static Canvas       s_canvas;
+static uint8_t      s_contrast;     /* what the panel was last told */
+
+static void set_contrast(uint8_t c)
+{
+  const DisplayPort *d = hw_display_port();
+  d->contrast(d->ctx, c);
+  s_contrast = c;
+}
 
 static void sleep_now(bool display_was_on) __attribute__((noreturn));
 static void sleep_now(bool display_was_on)
 {
   const DisplayPort *d = hw_display_port();
+  bool btn1_free;
+
   mp_stop(&s_music);
   s_settings.battery_saved = batt_saved(&s_batt);
   (void)settings_save(&s_settings, hw_nv_port());
-  (void)clock_arm_for_sleep(&s_clock, batt_state(&s_batt) == BATT_EMPTY);
   if (display_was_on) { d->power(d->ctx, false); }
-  hw_shutdown();
-}
 
-static UiStart choose_start(HwWake wake, ClockWake cw)
-{
-  BattState bs = batt_state(&s_batt);
-  if (bs == BATT_EMPTY)                  { return (wake == HW_WAKE_COLD) ? UI_START_PLEASE_CHARGE : UI_START_EMPTY_ICON; }
-  if (cw == CLOCK_WAKE_POLL)             { return UI_START_CHARGING; }
-  if (!clock_is_trusted(&s_clock))       { return UI_START_CLOCK_ERROR; }
-  if (cw == CLOCK_WAKE_EVENT)            { return UI_START_SHOW; }
-  if ((wake == HW_WAKE_BTN1) && (clock_today_event(&s_clock) != EVENT_NONE)) { return UI_START_SHOW; }
-  if (bs == BATT_LOW)                    { return UI_START_LOW_NOTICE; }
-  return UI_START_HOME;
+  /* A held BTN1 keeps WKUP1 low. After a screen, give the finger a moment;
+   * a silent RTC wake does not wait (a held BTN1 there is a stuck one). If
+   * it is still down, BTN1 is left out of the wake-up pins and the poll
+   * countdown wakes us in CFG_EMPTY_POLL_S to look again. */
+  btn1_free = hw_wait_btn1_release(display_was_on ? CFG_BTN1_RELEASE_WAIT_MS : 0U);
+  (void)clock_arm_for_sleep(&s_clock, (batt_state(&s_batt) == BATT_EMPTY) || !btn1_free);
+  hw_shutdown(btn1_free);
 }
 
 static void fill_env(UiEnv *e)
@@ -76,11 +81,17 @@ static void fill_env(UiEnv *e)
   e->last_xmas_song    = s_settings.last_xmas_song;
 }
 
+static uint16_t load_ma(void)
+{
+  return app_load_ma(s_contrast, app_count_lit(s_fb, GFX_BUF_SIZE), mp_is_playing(&s_music));
+}
+
 int main(void)
 {
   const DisplayPort *disp = hw_display_port();
-  HwWake    wake = hw_boot();
+  HwWake    hw_wake = hw_boot();
   bool      btn1_at_wake = hw_btn1_down();
+  AppWake   wake;
   EventKind wake_event = EVENT_NONE;
   ClockWake cw = CLOCK_WAKE_NONE;
   UiEnv     env;
@@ -92,16 +103,21 @@ int main(void)
   (void)settings_load(&s_settings, hw_nv_port());
   clock_init(&s_clock, hw_rtc_port());
   (void)clock_refresh(&s_clock);
-  if (wake == HW_WAKE_RTC) { cw = clock_wake_cause(&s_clock, &wake_event); }
+
+  /* 1. what woke us, really */
+  wake = (AppWake)hw_wake;
+  if ((wake == APP_WAKE_BTN1) && !btn1_at_wake)
+  {
+    wake = app_wake_resolve(wake, btn1_at_wake, clock_rtc_fired(&s_clock));
+  }
+  if (wake == APP_WAKE_RTC) { cw = clock_wake_cause(&s_clock, &wake_event); }
 
   /* 4. rested battery, before any load */
   batt_init(&s_batt, s_settings.battery_saved);
   batt_update_rested(&s_batt, hw_vbat_mv(), hw_charger());
 
   /* 3. silent wakes */
-  if (cw == CLOCK_WAKE_FALSE_ALARM)                         { sleep_now(false); }
-  if ((cw == CLOCK_WAKE_POLL) && !batt_usb(&s_batt))        { sleep_now(false); }
-  if ((cw == CLOCK_WAKE_EVENT) && (batt_state(&s_batt) == BATT_EMPTY)) { sleep_now(false); }
+  if (app_wake_is_silent(cw, batt_state(&s_batt))) { sleep_now(false); }
 
   /* 5. screen and modules */
   seed = hw_entropy() ^ (uint32_t)clock_now(&s_clock)->second;
@@ -113,8 +129,10 @@ int main(void)
   buttons_init(&s_buttons, btn1_at_wake, now);
   pp_init(&s_power, now);
   fill_env(&env);
-  disp->contrast(disp->ctx, gfx_contrast_for((uint8_t)env.brightness));
-  ui_init(&s_ui, &s_frog, &s_music, &s_show, choose_start(wake, cw), &env, rng_next(&seed), now);
+  set_contrast(gfx_contrast_for((uint8_t)env.brightness));
+  ui_init(&s_ui, &s_frog, &s_music, &s_show,
+          app_choose_start(wake, cw, env.battery_state, env.clock_trusted, env.today),
+          &env, rng_next(&seed), now);
   next_second = now + 1000U;
 
   for (;;)
@@ -123,18 +141,26 @@ int main(void)
     ButtonEvent ev;
     PowerAction pa;
     DateTime set_to;
+    EventKind began;
     now = frame_start;
 
+    /* make settime: the PC wrote a time into the mailbox over SWD */
     if (settime_take(hw_settime_mailbox(), &set_to)) { (void)clock_set(&s_clock, &set_to); }
 
     if ((int32_t)(now - next_second) >= 0)
     {
       next_second += 1000U;
+      if ((int32_t)(now - next_second) >= 0) { next_second = now + 1000U; }   /* fell behind (EEPROM write) */
       (void)clock_refresh(&s_clock);
-      /* TODO(integration): estimate load_ma from brightness and the buzzer. */
-      batt_update_loaded(&s_batt, hw_vbat_mv(), 10U, hw_charger(), now);
+      batt_update_loaded(&s_batt, hw_vbat_mv(), load_ma(), hw_charger(), now);
     }
     fill_env(&env);
+
+    /* midnight of an event day passed while awake: the show starts now */
+    if (clock_event_began(&s_clock, &began) && (began == env.today))
+    {
+      ui_event_began(&s_ui, &env, now);
+    }
 
     ev = buttons_update(&s_buttons, hw_btn1_down(), hw_btn2_down(), now);
     if (ev != BTN_NONE)
@@ -143,7 +169,11 @@ int main(void)
       if (s_settings.click_sound) { mp_click(&s_music, now); }
       ui_button(&s_ui, ev, &env, now);
     }
-    if (buttons_any_down(&s_buttons)) { pp_activity(&s_power, now); }
+    /* holding a button keeps us awake, but not a button squashed in a bag */
+    if (buttons_any_down(&s_buttons) && app_hold_is_activity(buttons_held_ms(&s_buttons, now)))
+    {
+      pp_activity(&s_power, now);
+    }
 
     pa = pp_update(&s_power, now, env.battery_state, out.busy);
     if (pa != PP_STAY) { ui_power_action(&s_ui, (uint8_t)pa, now); }
@@ -151,10 +181,10 @@ int main(void)
     mp_update(&s_music, now);
     ui_update(&s_ui, &env, &out, now);
 
-    if (out.set_brightness)  { disp->contrast(disp->ctx, gfx_contrast_for((uint8_t)out.brightness)); }
-    if (out.set_contrast)    { disp->contrast(disp->ctx, out.contrast); }   /* fades, dim charging screen */
+    if (out.set_brightness)  { set_contrast(gfx_contrast_for((uint8_t)out.brightness)); }
+    if (out.set_contrast)    { set_contrast(out.contrast); }   /* fades, dim charging screen; wins */
     if (out.xmas_song_set)   { s_settings.last_xmas_song = out.xmas_song; }
-    /* TODO(integration): play out.sfx (FROG_SFX_GIGGLE on a boop). */
+    if (out.sfx == FROG_SFX_GIGGLE) { mp_giggle(&s_music, now); }
     if (out.save_settings)   { s_settings.brightness = out.brightness; (void)settings_save(&s_settings, hw_nv_port()); }
     if (out.clock_adjust_min != 0) { (void)clock_adjust_minutes(&s_clock, out.clock_adjust_min); }
     if (out.sleep_now)       { sleep_now(true); }
@@ -177,5 +207,5 @@ int main(void)
 /* Any fault: rails off and Shutdown, so a bug can't drain the battery. */
 void HardFault_Handler(void)
 {
-  hw_shutdown();
+  hw_shutdown(!hw_btn1_down());   /* a held BTN1 would wake us at once */
 }

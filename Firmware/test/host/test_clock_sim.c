@@ -353,3 +353,22 @@ TEST(clock_sim_empty_battery_polls_every_minute)
   CHECK(polls >= 6 * 60 - 3);
   CHECK(events <= 2);   /* app_main ignores these at 0 %, but they are on the right day */
 }
+
+TEST(clock_sim_presses_around_events_with_the_manual_countdown_timing)
+{
+  /* Same as above with the countdown's first period as the application
+   * manual gives it (n s .. n s + 15.6 ms). */
+  for (int y = 2026; y <= 2032; y++)
+  {
+    DateTime t0 = { (uint16_t)y, 12, 20, 0, 0, 0 }, end = { (uint16_t)(y + 1), 1, 4, 0, 0, 0 };
+    sim_init(&s, &t0, (uint32_t)y * 7U);
+    s.f.timer_first_long = true;
+    s.f.timer_tick_offset_ms = (uint16_t)(y % 16);
+    s.press_every_s = 300U;
+    s.max_latency_ms = 250U;
+    s.glitches = true;
+    sim_starts(&s, y, y + 1);
+    sim_run(&s, fake_rtc_secs_of(&end));
+    check_starts(&s, fake_rtc_secs_of(&t0), fake_rtc_secs_of(&end));
+  }
+}

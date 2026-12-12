@@ -38,6 +38,7 @@
 #define RV3028_REG_EEDATA    0x26U
 #define RV3028_REG_EECMD     0x27U
 #define RV3028_REG_ID        0x28U
+#define RV3028_REG_EE_CLKOUT 0x35U
 #define RV3028_REG_EE_BACKUP 0x37U
 
 /* Status (0Eh) */
@@ -64,6 +65,10 @@
 #define RV3028_CTRL2_AIE     0x08U
 #define RV3028_CTRL2_12_24   0x02U
 
+/* EEPROM Clkout (35h) */
+#define RV3028_CLK_CLKOE     0x80U
+#define RV3028_CLK_FD_MASK   0x07U
+#define RV3028_CLK_FD_OFF    0x07U   /* FD = 111: CLKOUT static LOW */
 /* EEPROM Backup (37h) */
 #define RV3028_BKP_BSIE      0x40U
 #define RV3028_BKP_TCE       0x20U
@@ -93,8 +98,9 @@ int               RV3028_GetTime(RV3028_Time *t);
 int               RV3028_SetTime(const RV3028_Time *t);
 int               RV3028_ClearStatus(uint8_t flags);
 
-/* Sets 24 h mode and the backup switchover for the 1.5 V cell (DSM, trickle
- * charge OFF). Writes the EEPROM only when the stored value differs.
+/* Sets 24 h mode, the backup switchover for the 1.5 V cell (DSM, trickle
+ * charge OFF) and turns CLKOUT off (it is unused and costs ~1 uA). Writes
+ * the EEPROM only when a stored value differs.
  * *eeprom_written is set to true when the EEPROM was updated. */
 int               RV3028_ConfigureBackup(bool *eeprom_written);
 

@@ -225,6 +225,7 @@ static int p_start_countdown(void *ctx, uint16_t seconds)
     uint32_t first = (uint32_t)((f->timer_tick_offset_ms + 1000U - f->phase_ms) % 1000U);
     if (first == 0U) { first = 1000U; }
     f->timer_ms_left = first + ((uint32_t)seconds - 1U) * 1000U;
+    if (f->timer_first_long) { f->timer_ms_left = (uint32_t)seconds * 1000U + (f->timer_tick_offset_ms % 16U); }
   }
   f->timer_on = true; f->tie = true;
   return 0;
