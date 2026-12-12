@@ -798,9 +798,9 @@ TEST(ui_frames_respect_the_colour_split)
     {
       step(r, 400U);
       r->now += (starts[i] == UI_START_CHARGING) ? CFG_UI_BURNIN_MS : 0U;
+      if (r->slept || ui_screen(&r->ui) == UI_SCR_HOME) { break; }   /* home is the frog's layout */
       render(r, NULL);
       CHECK_EQ_INT(0, straddles());
-      if (r->slept || ui_screen(&r->ui) == UI_SCR_HOME) { break; }
     }
   }
   r = home();

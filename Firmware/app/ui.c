@@ -775,7 +775,7 @@ static void draw_playing(const Ui *u, const UiState *s, Canvas *c, uint32_t now)
     (void)gfx_text(c, (int16_t)(2 - off + tw + gap), 2, &FONT_MEDIUM, title, W);
   }
 
-  draw_frog(u, c, 32, BLUE, 2, now);
+  draw_frog(u, c, 32, BLUE + 4, 2, now);   /* the dancing frog bobs ~4 rows above its box */
 
   if (!s->bowing)   /* little notes floating up beside the frog, in the blue part */
   {
@@ -792,10 +792,10 @@ static void draw_playing(const Ui *u, const UiState *s, Canvas *c, uint32_t now)
   if (el > total) { el = total; }
   fmt_mmss(a, el);
   fmt_mmss(b, total);
-  (void)gfx_text(c, 0, 47, &FONT_SMALL, a, W);
-  (void)gfx_text(c, (int16_t)(128 - gfx_text_width(&FONT_SMALL, b)), 47, &FONT_SMALL, b, W);
-  gfx_round_rect(c, 26, 48, 76, 5, 2, W);
-  if (total > 0U) { gfx_fill_rect(c, 27, 49, (int16_t)((el * 74U) / total), 3, W); }
+  (void)gfx_text(c, 0, 49, &FONT_SMALL, a, W);
+  (void)gfx_text(c, (int16_t)(128 - gfx_text_width(&FONT_SMALL, b)), 49, &FONT_SMALL, b, W);
+  gfx_round_rect(c, 26, 50, 76, 5, 2, W);
+  if (total > 0U) { gfx_fill_rect(c, 27, 51, (int16_t)((el * 74U) / total), 3, W); }
   draw_hints(c, NULL, "stop");
 }
 
@@ -853,7 +853,7 @@ static void draw_charging(const Ui *u, const UiState *s, const UiEnv *env, Canva
   int16_t ox = shift[k][0], oy = shift[k][1];
   bool full = (env->battery_state == BATT_FULL);
   uint32_t pct = (env->battery_percent > 100U) ? 100U : env->battery_percent;
-  const int16_t bx = (int16_t)(10 + ox), by = (int16_t)(44 + oy), bw = 46, bh = 18;
+  const int16_t bx = (int16_t)(10 + ox), by = (int16_t)(46 + oy), bw = 46, bh = 17;
   int16_t inner = bw - 4, fill;
   char num[4];
 
@@ -876,7 +876,7 @@ static void draw_charging(const Ui *u, const UiState *s, const UiEnv *env, Canva
   icon_battery(c, bx, by, bw, bh, fill, true, W);
   if (full) { icon_check(c, (int16_t)(bx + bw / 2 - 4), (int16_t)(by + bh / 2 - 4), GFX_INVERT); }
   else      { gfx_bitmap(c, (int16_t)(bx + bw / 2 - 2), (int16_t)(by + bh / 2 - 3), &k_bolt, GFX_INVERT, false); }
-  draw_frog(u, c, (int16_t)(bx - 9), (int16_t)(BLUE + oy), 2, now);
+  draw_frog(u, c, (int16_t)(bx - 9), (int16_t)(BLUE + 3 + oy), 2, now);   /* its "z" rises ~3 rows */
 
   (void)fmt_u(num, pct);
   {
