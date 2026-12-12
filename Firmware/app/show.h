@@ -44,6 +44,8 @@ void show_start(Show *s, EventKind kind, uint16_t number, uint8_t xmas_pick,
 void show_update(Show *s, uint32_t now_ms);
 void show_draw(const Show *s, Canvas *c, uint32_t now_ms);
 bool show_running(const Show *s);
-void show_skip(Show *s);   /* long BTN1 */
+void show_skip(Show *s);   /* long BTN1: stops the music, the frog goes back to idle (with its hat) */
+/* Whole length of the started show (the song scene is as long as the song). */
+uint32_t show_length_ms(const Show *s);
 
 #endif /* APP_SHOW_H */

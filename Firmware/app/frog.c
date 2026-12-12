@@ -434,6 +434,17 @@ static void pose_action(const Frog *f, uint32_t now, FrogPose *p)
       blink_eyes(f, now, p);
       break;
 
+    case FROG_ACT_LOOKUP:
+      breathe(now, p, 2600U);
+      p->eyes = EYE_OPEN;
+      p->ly = -3;
+      p->lx = (int8_t)(wave(t, 3000U) / 60);
+      p->hy = -1;
+      p->mouth = MOUTH_O; p->mouth_size = 0;
+      p->blush = true;
+      if ((t % 3700U) > 3570U) { p->eyes = EYE_CLOSED; }
+      break;
+
     default:
       pose_idle(f, now, p);
       break;
@@ -667,10 +678,10 @@ static void hand_of(const FrogPose *p, const Frame *fr, uint8_t i, int16_t *hx, 
   {
     case ARM_UP:   *hx = (int16_t)(fr->bx + side * 31 + ph / 2); *hy = (int16_t)(fr->hy - 15 + ((ph < 0) ? -ph : ph) / 4); break;
     case ARM_WAVE: *hx = (int16_t)(fr->bx + side * 32 + ph); *hy = (int16_t)(fr->hy - 10 + ((ph < 0) ? -ph : ph) / 3); break;
-    case ARM_CLAP: *hx = (int16_t)(fr->bx + side * (3 + ph)); *hy = (int16_t)(fr->by + 1); break;
+    case ARM_CLAP: *hx = (int16_t)(fr->hx + side * (4 + ph)); *hy = (int16_t)(fr->hy - 24); break;
     case ARM_EARS: *hx = (int16_t)(fr->hx + side * 25); *hy = (int16_t)(fr->ey + 2); break;
-    case ARM_HUG:  *hx = (int16_t)(fr->bx + ((i == 0U) ? 14 : 40)); *hy = (int16_t)(fr->by - ((i == 0U) ? 2 : 8)); break;
-    case ARM_HOLD: *hx = (int16_t)(fr->bx + side * 16); *hy = (int16_t)(fr->by - 4); break;
+    case ARM_HUG:  *hx = (int16_t)(fr->bx + side * (36 + ph)); *hy = (int16_t)(fr->hy - 12); break;
+    case ARM_HOLD: *hx = (int16_t)(fr->hx + side * 27); *hy = (int16_t)(fr->hy - 22); break;
     case ARM_HIP:  *hx = (int16_t)(fr->bx + side * 30); *hy = (int16_t)(fr->by + 1); break;
     default:       *hx = (int16_t)(fr->bx + side * 11); *hy = (int16_t)(p->dy - 3); break;
   }

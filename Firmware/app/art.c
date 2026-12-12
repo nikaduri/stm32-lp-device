@@ -209,27 +209,41 @@ static bool digit_cell(uint8_t d, int16_t col, int16_t row)
   return ((k_digit_rows[d][row] >> (4 - col)) & 1U) != 0U;
 }
 
+/* Is pixel (x, y) of a digit drawn at `cell` px per grid cell set? Cells are
+ * squares; a corner is rounded off only where both of its side neighbours
+ * are empty, so strokes stay solid and the outside is soft. */
+static bool digit_px(uint8_t d, int16_t cell, int16_t x, int16_t y)
+{
+  int16_t col, row, u, v, r, dx, dy, sx, sy;
+  if ((x < 0) || (y < 0)) { return false; }
+  col = (int16_t)(x / cell); row = (int16_t)(y / cell);
+  if (!digit_cell(d, col, row)) { return false; }
+  r = (int16_t)((cell + 1) / 2);
+  u = (int16_t)(x - col * cell); v = (int16_t)(y - row * cell);
+  sx = (u < r) ? -1 : ((u >= cell - r) ? 1 : 0);
+  sy = (v < r) ? -1 : ((v >= cell - r) ? 1 : 0);
+  if ((sx == 0) || (sy == 0)) { return true; }
+  if (digit_cell(d, (int16_t)(col + sx), row) || digit_cell(d, col, (int16_t)(row + sy))) { return true; }
+  /* distance from the corner circle's centre */
+  dx = (int16_t)((sx < 0) ? (r - 1 - u) : (u - (cell - r)));
+  dy = (int16_t)((sy < 0) ? (r - 1 - v) : (v - (cell - r)));
+  return (dx * dx + dy * dy) <= (r - 1) * (r - 1) + (r - 1);
+}
+
 static void draw_digit(Canvas *c, int16_t x, int16_t y, uint8_t d, int16_t cell, Ink ink, bool outline)
 {
-  int16_t col, row;
-  int16_t r = (int16_t)(cell / 2);
-  int16_t grow = outline ? 1 : 0;
-  for (row = 0; row < 7; row++)
+  int16_t i, j;
+  for (j = -1; j <= 7 * cell; j++)
   {
-    for (col = 0; col < 5; col++)
+    for (i = -1; i <= 5 * cell; i++)
     {
-      int16_t px, py;
-      if (!digit_cell(d, col, row)) { continue; }
-      px = (int16_t)(x + col * cell); py = (int16_t)(y + row * cell);
-      /* square cells joined to their neighbours, rounded only at free corners */
-      art_fill_rect(c, (int16_t)(px - grow), (int16_t)(py - grow + r), (int16_t)(cell + 2 * grow), (int16_t)(cell - 2 * r), ink);
-      art_fill_rect(c, (int16_t)(px - grow + r), (int16_t)(py - grow), (int16_t)(cell - 2 * r + 2 * grow), (int16_t)(cell + 2 * grow), ink);
-      art_fill_ellipse(c, (int16_t)(px + r), (int16_t)(py + r), (int16_t)(r + grow), (int16_t)(r + grow), ink);
-      art_fill_ellipse(c, (int16_t)(px + cell - 1 - r), (int16_t)(py + r), (int16_t)(r + grow), (int16_t)(r + grow), ink);
-      art_fill_ellipse(c, (int16_t)(px + r), (int16_t)(py + cell - 1 - r), (int16_t)(r + grow), (int16_t)(r + grow), ink);
-      art_fill_ellipse(c, (int16_t)(px + cell - 1 - r), (int16_t)(py + cell - 1 - r), (int16_t)(r + grow), (int16_t)(r + grow), ink);
-      if (digit_cell(d, (int16_t)(col + 1), row)) { art_fill_rect(c, (int16_t)(px + cell / 2), (int16_t)(py - grow), (int16_t)(cell + 1), (int16_t)(cell + 2 * grow), ink); }
-      if (digit_cell(d, col, (int16_t)(row + 1))) { art_fill_rect(c, (int16_t)(px - grow), (int16_t)(py + cell / 2), (int16_t)(cell + 2 * grow), (int16_t)(cell + 1), ink); }
+      bool on = digit_px(d, cell, i, j);
+      if (outline && !on)
+      {
+        on = digit_px(d, cell, (int16_t)(i - 1), j) || digit_px(d, cell, (int16_t)(i + 1), j) ||
+             digit_px(d, cell, i, (int16_t)(j - 1)) || digit_px(d, cell, i, (int16_t)(j + 1));
+      }
+      if (on) { art_px(c, (int16_t)(x + i), (int16_t)(y + j), ink); }
     }
   }
 }

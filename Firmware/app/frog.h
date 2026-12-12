@@ -32,13 +32,14 @@ typedef enum
   FROG_ACT_SLEEPING,   /* dim charging screen, loops */
   FROG_ACT_TIRED,      /* low battery / please charge */
   /* Show poses (used by show.c, loops unless noted). */
-  FROG_ACT_WALK,       /* waddling, hands out in front (carrying the cake) */
+  FROG_ACT_WALK,       /* waddling, hands up (carrying the cake on its head) */
   FROG_ACT_CLAP,       /* swaying and clapping on the beat */
   FROG_ACT_BLOW,       /* one-shot: deep breath, then blows (1.6 s) */
-  FROG_ACT_HUG,        /* arms up and round, happy eyes, blushing */
+  FROG_ACT_HUG,        /* arms open wide round something behind it, happy, blushing */
   FROG_ACT_EARS,       /* hands over the ears, eyes squeezed shut */
   FROG_ACT_SPARKLER,   /* waving a sparkler on the beat */
   FROG_ACT_WAVE,       /* waving goodbye */
+  FROG_ACT_LOOKUP,     /* gazing up in awe (fireworks, the age counting up) */
   FROG_ACT_COUNT
 } FrogAction;
 
@@ -62,7 +63,10 @@ typedef struct
 void    frog_init(Frog *f, uint32_t seed);
 void    frog_set_outfit(Frog *f, uint8_t outfit);
 void    frog_play(Frog *f, FrogAction a, uint32_t now_ms);
-bool    frog_action_done(const Frog *f, uint32_t now_ms);   /* one-shot actions */
+/* True once a one-shot action has run its time (WAKE, BOOP, GOODNIGHT,
+ * STARTLED, BOW, BLOW), also after WAKE/BOOP/STARTLED/BOW have handed back
+ * to the idle life on their own. Looping actions never finish: false. */
+bool    frog_action_done(const Frog *f, uint32_t now_ms);
 /* Beat from the MusicPlayer (mp_beat_ms) for FROG_ACT_DANCE. */
 void    frog_set_beat(Frog *f, uint16_t beat_ms, bool note_started);
 void    frog_update(Frog *f, uint32_t now_ms);
