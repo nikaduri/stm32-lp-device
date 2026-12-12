@@ -19,7 +19,7 @@
 #define MENU_MAX    4U
 #define SB_H        CFG_STATUSBAR_H
 #define HINT_Y      57
-#define LIST_ROWS   3U              /* visible music list rows */
+#define LIST_ROWS   2U              /* visible music list rows (blue part) */
 
 typedef struct
 {
@@ -55,12 +55,6 @@ _Static_assert(sizeof(UiState) <= sizeof(((Ui *)0)->priv), "Ui.priv too small fo
 
 static UiState *st(Ui *u)             { return (UiState *)(void *)u->priv; }
 static const UiState *cst(const Ui *u) { return (const UiState *)(const void *)u->priv; }
-
-static bool has_status(uint8_t s)
-{
-  return (s == UI_SCR_HOME) || (s == UI_SCR_MENU) || (s == UI_SCR_MUSIC) || (s == UI_SCR_BRIGHTNESS) ||
-         (s == UI_SCR_CLOCK_ERROR) || (s == UI_SCR_GOODNIGHT);
-}
 
 static bool is_home_layout(uint8_t s) { return (s == UI_SCR_HOME) || (s == UI_SCR_GOODNIGHT); }
 
@@ -625,22 +619,27 @@ static void icon_cracked_clock(Canvas *c, int16_t cx, int16_t cy, uint8_t r, Gfx
 
 /* ------------------------------------------------------------ chrome */
 
+/* Two-colour panel: the yellow band (rows 0..YB-1) holds the battery and the
+ * screen's title; everything else sits in the blue part, from row BLUE. */
+#define YB    CFG_YELLOW_ROWS
+#define BLUE  (CFG_YELLOW_ROWS + 1)
+
 static void draw_status(Canvas *c, const UiEnv *env, const char *title, uint32_t now)
 {
   char pct[4];
-  const int16_t bx = 104, bw = 22;
+  const int16_t bx = 104, bw = 22, by = 3;
   bool usb = (env->battery_state == BATT_CHARGING) || (env->battery_state == BATT_FULL);
   bool low = (env->battery_state == BATT_LOW) || (env->battery_state == BATT_EMPTY);
 
-  if (title != NULL) { (void)gfx_text(c, 0, 1, &FONT_SMALL, title, W); }
+  if (title != NULL) { text_fit(c, 0, 2, &FONT_MEDIUM, title, 92, W); }
   if (!low || (((now / 500U) & 1U) == 0U))   /* the outline blinks below 20 % */
   {
-    gfx_round_rect(c, bx, 0, bw, SB_H, 2, W);
-    gfx_fill_rect(c, (int16_t)(bx + bw), 3, 2, 3, W);
+    gfx_round_rect(c, bx, by, bw, 9, 2, W);
+    gfx_fill_rect(c, (int16_t)(bx + bw), (int16_t)(by + 3), 2, 3, W);
   }
   (void)fmt_u(pct, env->battery_percent > 100U ? 100U : env->battery_percent);
-  (void)gfx_text_center(c, (int16_t)(bx + bw / 2), 1, &FONT_SMALL, pct, W);
-  if (usb) { gfx_bitmap(c, (int16_t)(bx - 7), 1, &k_bolt, W, false); }
+  (void)gfx_text_center(c, (int16_t)(bx + bw / 2), (int16_t)(by + 1), &FONT_SMALL, pct, W);
+  if (usb) { gfx_bitmap(c, (int16_t)(bx - 7), (int16_t)(by + 1), &k_bolt, W, false); }
 }
 
 static void draw_hints(Canvas *c, const char *btn1, const char *btn2)
@@ -696,7 +695,7 @@ static void draw_menu_icon(Canvas *c, uint8_t item, int16_t cx, int16_t cy, GfxC
 
 static void draw_menu(const UiState *s, const UiEnv *env, Canvas *c, uint32_t now)
 {
-  const int16_t spacing = 50, cy = 25;
+  const int16_t spacing = 50, cy = 36;
   uint16_t e = gfx_ease(now - s->anim_ms, CFG_UI_SLIDE_MS);
   int16_t offset = (int16_t)((spacing * (256 - e)) >> 8);
   for (int16_t k = -2; k <= 2; k++)
@@ -705,14 +704,13 @@ static void draw_menu(const UiState *s, const UiEnv *env, Canvas *c, uint32_t no
     int16_t cx = (int16_t)(64 + k * spacing + offset);
     int16_t d = (int16_t)((cx > 64) ? (cx - 64) : (64 - cx));
     int16_t t = (int16_t)((d >= spacing) ? 256 : (d * 256 / spacing));
-    int16_t w = (int16_t)(46 - (14 * t >> 8)), h = (int16_t)(32 - (10 * t >> 8));
+    int16_t w = (int16_t)(46 - (14 * t >> 8)), h = (int16_t)(34 - (10 * t >> 8));
     bool big = d < spacing / 2;
     if ((cx + w / 2 < 0) || (cx - w / 2 > 127)) { continue; }
     if (big) { gfx_fill_round_rect(c, (int16_t)(cx - w / 2), (int16_t)(cy - h / 2), w, h, 5, W); }
     else     { gfx_round_rect(c, (int16_t)(cx - w / 2), (int16_t)(cy - h / 2), w, h, 4, W); }
     draw_menu_icon(c, s->menu_items[idx], cx, cy, big ? K : W, env, now);
   }
-  (void)gfx_text_center(c, 64, 43, &FONT_MEDIUM, menu_name(s->menu_items[s->menu_sel]), W);
   draw_hints(c, "next", "open");
 }
 
@@ -727,16 +725,16 @@ static int16_t list_first(uint8_t sel)
 
 static void draw_music(const UiState *s, Canvas *c, uint32_t now)
 {
-  const int16_t top = 11, pitch = 15;
+  const int16_t top = 20, pitch = 17;
   uint8_t rows = list_rows();
   int16_t first = list_first(s->list_sel);
   int16_t y_new = (int16_t)(top + (s->list_sel - first) * pitch);
   int16_t y_old = (int16_t)(top + ((int16_t)s->list_prev - first) * pitch);
   uint16_t e = gfx_ease(now - s->anim_ms, CFG_UI_SLIDE_MS);
   int16_t y_pill;
-  if ((list_first(s->list_prev) != first) || (y_old < top) || (y_old > top + 2 * pitch)) { y_old = y_new; }
+  if ((list_first(s->list_prev) != first) || (y_old < top) || (y_old > top + (int16_t)(LIST_ROWS - 1U) * pitch)) { y_old = y_new; }
   y_pill = (int16_t)(y_old + (((y_new - y_old) * (int16_t)e) >> 8));
-  gfx_fill_round_rect(c, 2, y_pill, 124, 14, 4, W);
+  gfx_fill_round_rect(c, 2, y_pill, 124, 15, 4, W);
   for (uint8_t i = 0; i < LIST_ROWS; i++)
   {
     uint8_t row = (uint8_t)(first + i);
@@ -744,19 +742,19 @@ static void draw_music(const UiState *s, Canvas *c, uint32_t now)
     if (row >= rows) { break; }
     if (row == rows - 1U)
     {
-      gfx_bitmap(c, 7, (int16_t)(y + 3), &k_back, GFX_INVERT, false);
+      gfx_bitmap(c, 7, (int16_t)(y + 4), &k_back, GFX_INVERT, false);
       (void)gfx_text(c, 17, (int16_t)(y + 1), &FONT_MEDIUM, "Back", GFX_INVERT);
     }
     else
     {
-      gfx_bitmap(c, 7, (int16_t)(y + 3), &k_note, GFX_INVERT, false);
+      gfx_bitmap(c, 7, (int16_t)(y + 4), &k_note, GFX_INVERT, false);
       text_fit(c, 17, (int16_t)(y + 1), &FONT_MEDIUM, song_title(song_menu_at(row)), 104, GFX_INVERT);
     }
   }
   if (rows > LIST_ROWS)   /* scroll marks */
   {
-    if (first > 0) { gfx_pixel(c, 126, 11, W); }
-    if (first + (int16_t)LIST_ROWS < rows) { gfx_pixel(c, 126, 54, W); }
+    if (first > 0) { gfx_pixel(c, 126, top - 2, W); }
+    if (first + (int16_t)LIST_ROWS < rows) { gfx_pixel(c, 126, (int16_t)(top + LIST_ROWS * pitch), W); }
   }
   draw_hints(c, "next", (s->list_sel == rows - 1U) ? "back" : "play");
 }
@@ -769,23 +767,23 @@ static void draw_playing(const Ui *u, const UiState *s, Canvas *c, uint32_t now)
   uint32_t el = s->bowing ? total : mp_elapsed_ms(u->music, now);
   char a[8], b[8];
 
-  if (tw <= 124) { (void)gfx_text_center(c, 64, 0, &FONT_MEDIUM, title, W); }
+  if (tw <= 124) { (void)gfx_text_center(c, 64, 2, &FONT_MEDIUM, title, W); }
   else
   {
     int16_t gap = 32, off = (int16_t)(((now - s->screen_ms) / 40U) % (uint32_t)(tw + gap));
-    (void)gfx_text(c, (int16_t)(2 - off), 0, &FONT_MEDIUM, title, W);
-    (void)gfx_text(c, (int16_t)(2 - off + tw + gap), 0, &FONT_MEDIUM, title, W);
+    (void)gfx_text(c, (int16_t)(2 - off), 2, &FONT_MEDIUM, title, W);
+    (void)gfx_text(c, (int16_t)(2 - off + tw + gap), 2, &FONT_MEDIUM, title, W);
   }
 
-  draw_frog(u, c, 32, 13, 2, now);
+  draw_frog(u, c, 32, BLUE, 2, now);
 
-  if (!s->bowing)   /* little notes floating up beside the frog */
+  if (!s->bowing)   /* little notes floating up beside the frog, in the blue part */
   {
     static const int8_t base_x[4] = { 14, 106, 24, 98 };
     for (uint8_t i = 0; i < 4U; i++)
     {
       uint32_t t = (now - s->screen_ms + i * 650U) % 2600U;
-      int16_t y = (int16_t)(40 - (int16_t)(t * 30U / 2600U));
+      int16_t y = (int16_t)(38 - (int16_t)(t * 20U / 2600U));
       int16_t wob = (int16_t)(((t / 200U) & 2U) ? 1 : -1);
       if (t < 2300U) { gfx_bitmap(c, (int16_t)(base_x[i] + wob), y, &k_note, W, (i & 1U) != 0U); }
     }
@@ -794,10 +792,10 @@ static void draw_playing(const Ui *u, const UiState *s, Canvas *c, uint32_t now)
   if (el > total) { el = total; }
   fmt_mmss(a, el);
   fmt_mmss(b, total);
-  (void)gfx_text(c, 0, 46, &FONT_SMALL, a, W);
-  (void)gfx_text(c, (int16_t)(128 - gfx_text_width(&FONT_SMALL, b)), 46, &FONT_SMALL, b, W);
-  gfx_round_rect(c, 26, 47, 76, 5, 2, W);
-  if (total > 0U) { gfx_fill_rect(c, 27, 48, (int16_t)((el * 74U) / total), 3, W); }
+  (void)gfx_text(c, 0, 47, &FONT_SMALL, a, W);
+  (void)gfx_text(c, (int16_t)(128 - gfx_text_width(&FONT_SMALL, b)), 47, &FONT_SMALL, b, W);
+  gfx_round_rect(c, 26, 48, 76, 5, 2, W);
+  if (total > 0U) { gfx_fill_rect(c, 27, 49, (int16_t)((el * 74U) / total), 3, W); }
   draw_hints(c, NULL, "stop");
 }
 
@@ -806,9 +804,9 @@ static void draw_brightness(const UiState *s, const UiEnv *env, Canvas *c)
   static const char *const names[3] = { "Low", "Medium", "High" };
   if (env->brightness_locked)
   {
-    icon_lock(c, 64, 24, W);
-    (void)gfx_text_center(c, 64, 37, &FONT_SMALL, "Low battery:", W);
-    (void)gfx_text_center(c, 64, 46, &FONT_SMALL, "brightness locked", W);
+    icon_lock(c, 64, 30, W);
+    (void)gfx_text_center(c, 64, 41, &FONT_SMALL, "Low battery:", W);
+    (void)gfx_text_center(c, 64, 49, &FONT_SMALL, "brightness locked", W);
     draw_hints(c, "back", "back");
     return;
   }
@@ -816,46 +814,46 @@ static void draw_brightness(const UiState *s, const UiEnv *env, Canvas *c)
   {
     int16_t x = (int16_t)(3 + i * 42), cx = (int16_t)(x + 19);
     bool on = (i == s->bright_sel);
-    if (on) { gfx_fill_round_rect(c, x, 12, 38, 26, 4, W); }
-    else    { gfx_round_rect(c, x, 12, 38, 26, 4, W); }
-    icon_sun(c, cx, 25, (uint8_t)(1U + i), on ? K : W);
-    (void)gfx_text_center(c, cx, 42, &FONT_SMALL, names[i], W);
+    if (on) { gfx_fill_round_rect(c, x, 19, 38, 24, 4, W); }
+    else    { gfx_round_rect(c, x, 19, 38, 24, 4, W); }
+    icon_sun(c, cx, 31, (uint8_t)(1U + i), on ? K : W);
+    (void)gfx_text_center(c, cx, 46, &FONT_SMALL, names[i], W);
   }
   draw_hints(c, "next", "save");
 }
 
 static void draw_low_notice(const Ui *u, Canvas *c, uint32_t now)
 {
-  gfx_round_rect(c, 0, 0, 128, 64, 4, W);
-  draw_frog(u, c, 18, 3, 2, now);
-  icon_battery(c, 88, 12, 20, 11, ((now / 400U) & 1U) ? 2 : 0, true, W);
-  (void)gfx_text_center(c, 64, 33, &FONT_MEDIUM, "Low battery", W);
-  (void)gfx_text_center(c, 64, 49, &FONT_SMALL, "please charge", W);
+  (void)gfx_text_center(c, 64, 2, &FONT_MEDIUM, "Low battery", W);
+  draw_frog(u, c, 14, BLUE, 2, now);
+  icon_battery(c, 88, 26, 20, 11, ((now / 400U) & 1U) ? 2 : 0, true, W);
+  (void)gfx_text_center(c, 64, 52, &FONT_SMALL, "please charge", W);
 }
 
 static void draw_empty_icon(Canvas *c)
 {
-  icon_plug(c, 24, 22, W);
-  icon_battery(c, 54, 18, 44, 22, 0, true, W);
-  gfx_round_rect(c, 55, 19, 42, 20, 2, W);   /* bold outline */
-  gfx_fill_rect(c, 57, 21, 3, 16, W);        /* a sliver left */
+  icon_plug(c, 24, 30, W);
+  icon_battery(c, 54, 26, 44, 22, 0, true, W);
+  gfx_round_rect(c, 55, 27, 42, 20, 2, W);   /* bold outline */
+  gfx_fill_rect(c, 57, 29, 3, 16, W);        /* a sliver left */
 }
 
 static void draw_please_charge(const Ui *u, Canvas *c, uint32_t now)
 {
-  draw_frog(u, c, 32, 4, 2, now);
-  (void)gfx_text_center(c, 64, 38, &FONT_MEDIUM, "Please charge me", W);
-  icon_battery(c, 55, 53, 16, 8, 0, true, W);
+  (void)gfx_text_center(c, 64, 2, &FONT_MEDIUM, "Please charge me", W);
+  draw_frog(u, c, 32, BLUE, 2, now);
+  icon_battery(c, 55, 50, 16, 8, 0, true, W);
 }
 
 static void draw_charging(const Ui *u, const UiState *s, const UiEnv *env, Canvas *c, uint32_t now)
 {
-  static const int8_t shift[8][2] = { { 0, 0 }, { 3, 1 }, { 5, 0 }, { 2, -2 }, { -1, 2 }, { -3, 1 }, { -5, 0 }, { -2, -2 } };
+  /* burn-in shift: sideways freely, vertically only inside each colour band */
+  static const int8_t shift[8][2] = { { 0, 0 }, { 3, 1 }, { 5, 0 }, { 2, 1 }, { -1, 0 }, { -3, 1 }, { -5, 0 }, { -2, 1 } };
   uint8_t k = (uint8_t)((now / CFG_UI_BURNIN_MS) % 8U);
   int16_t ox = shift[k][0], oy = shift[k][1];
   bool full = (env->battery_state == BATT_FULL);
   uint32_t pct = (env->battery_percent > 100U) ? 100U : env->battery_percent;
-  const int16_t bx = (int16_t)(8 + ox), by = (int16_t)(32 + oy), bw = 50, bh = 24;
+  const int16_t bx = (int16_t)(10 + ox), by = (int16_t)(44 + oy), bw = 46, bh = 18;
   int16_t inner = bw - 4, fill;
   char num[4];
 
@@ -865,31 +863,35 @@ static void draw_charging(const Ui *u, const UiState *s, const UiEnv *env, Canva
     if (!full) { shown = pct + ((100U - pct) * ((now - s->screen_ms) % 2400U)) / 2400U; }   /* slow sweep */
     fill = (int16_t)((shown * (uint32_t)inner) / 100U);
   }
+  /* yellow band: what is happening */
+  if (full)
+  {
+    int16_t w = gfx_text_width(&FONT_MEDIUM, "Full");
+    (void)gfx_text(c, (int16_t)(54 - w / 2 + ox), (int16_t)(2 + oy), &FONT_MEDIUM, "Full", W);
+    icon_check(c, (int16_t)(58 + w / 2 + ox), (int16_t)(4 + oy), W);
+  }
+  else { (void)gfx_text_center(c, (int16_t)(64 + ox), (int16_t)(2 + oy), &FONT_MEDIUM, "Charging", W); }
+
+  /* blue: the frog asleep on the battery, the percent in big digits */
   icon_battery(c, bx, by, bw, bh, fill, true, W);
   if (full) { icon_check(c, (int16_t)(bx + bw / 2 - 4), (int16_t)(by + bh / 2 - 4), GFX_INVERT); }
   else      { gfx_bitmap(c, (int16_t)(bx + bw / 2 - 2), (int16_t)(by + bh / 2 - 3), &k_bolt, GFX_INVERT, false); }
-  draw_frog(u, c, (int16_t)(bx - 7), (int16_t)(by - 28), 2, now);
+  draw_frog(u, c, (int16_t)(bx - 9), (int16_t)(BLUE + oy), 2, now);
 
   (void)fmt_u(num, pct);
   {
     int16_t x = (int16_t)(66 + ox + (pct < 100U ? 6 : 0));
-    int16_t w = gfx_text(c, x, (int16_t)(12 + oy), &FONT_DIGITS, num, W);
-    (void)gfx_text(c, (int16_t)(x + w + 1), (int16_t)(23 + oy), &FONT_MEDIUM, "%", W);
-    if (full)
-    {
-      (void)gfx_text(c, (int16_t)(72 + ox), (int16_t)(42 + oy), &FONT_SMALL, "Full", W);
-      icon_check(c, (int16_t)(94 + ox), (int16_t)(42 + oy), W);
-    }
-    else { (void)gfx_text(c, (int16_t)(70 + ox), (int16_t)(42 + oy), &FONT_SMALL, "charging", W); }
+    int16_t w = gfx_text(c, x, (int16_t)(27 + oy), &FONT_DIGITS, num, W);
+    (void)gfx_text(c, (int16_t)(x + w + 1), (int16_t)(38 + oy), &FONT_MEDIUM, "%", W);
   }
 }
 
 static void draw_clock_error(const Ui *u, Canvas *c, uint32_t now)
 {
-  draw_frog(u, c, 0, 10, 2, now);
-  icon_cracked_clock(c, 94, 23, 11, W);
-  (void)gfx_text_center(c, 64, 39, &FONT_SMALL, "My clock is broken.", W);
-  (void)gfx_text_center(c, 64, 48, &FONT_SMALL, "Please take me to Nika.", W);
+  (void)gfx_text(c, 0, 4, &FONT_SMALL, "My clock is broken.", W);
+  draw_frog(u, c, 0, BLUE, 2, now);
+  icon_cracked_clock(c, 94, 31, 11, W);
+  (void)gfx_text_center(c, 64, 47, &FONT_SMALL, "Please take me to Nika.", W);
   draw_hints(c, "menu", "frog");
 }
 
@@ -907,9 +909,7 @@ static void draw_clock_fix(const UiState *s, const UiEnv *env, Canvas *c)
     memcpy(d, "----------", 11);
     memcpy(t, "--:--:--", 9);
   }
-  (void)gfx_text_center(c, 64, 0, &FONT_SMALL, "hold both to finish", W);
-  (void)gfx_text_center(c, 64, 9, &FONT_MEDIUM, d, W);
-  (void)gfx_text_center(c, 64, 22, &FONT_DIGITS, t, W);
+  (void)gfx_text(c, 0, 2, &FONT_MEDIUM, d, W);
   if (s->fix_total != 0)
   {
     char m[12];
@@ -917,8 +917,10 @@ static void draw_clock_fix(const UiState *s, const UiEnv *env, Canvas *c)
     m[0] = (v > 0) ? '+' : '-';
     p = fmt_u(&m[1], (uint32_t)((v > 0) ? v : -v));
     memcpy(p, " min", 5);
-    (void)gfx_text_center(c, 64, 48, &FONT_SMALL, m, W);
+    (void)gfx_text(c, (int16_t)(128 - gfx_text_width(&FONT_SMALL, m)), 5, &FONT_SMALL, m, W);
   }
+  (void)gfx_text_center(c, 64, 20, &FONT_DIGITS, t, W);
+  (void)gfx_text_center(c, 64, 47, &FONT_SMALL, "hold both to finish", W);
   draw_hints(c, "+1 min", "-1 min");
 }
 
@@ -932,7 +934,7 @@ static void draw_screen(const Ui *u, const UiEnv *env, Canvas *c, uint8_t scr, u
       draw_frog(u, c, 0, SB_H, 1, now);
       draw_status(c, env, NULL, now);
       break;
-    case UI_SCR_MENU:          draw_status(c, env, NULL, now); draw_menu(s, env, c, now); break;
+    case UI_SCR_MENU:          draw_status(c, env, menu_name(s->menu_items[s->menu_sel]), now); draw_menu(s, env, c, now); break;
     case UI_SCR_MUSIC:         draw_status(c, env, "Music", now); draw_music(s, c, now); break;
     case UI_SCR_PLAYING:       draw_playing(u, s, c, now); break;
     case UI_SCR_BRIGHTNESS:    draw_status(c, env, "Brightness", now); draw_brightness(s, env, c); break;
@@ -957,8 +959,7 @@ void ui_draw(const Ui *u, const UiEnv *env, Canvas *c, uint32_t now_ms)
 
   if (fading)
   {
-    bool keep_bar = has_status(s->from) && has_status(s->screen);
-    int16_t y0 = keep_bar ? SB_H : 0;
+    const int16_t y0 = 0;
     if (t < half)
     {
       draw_screen(u, env, c, s->from, now_ms);

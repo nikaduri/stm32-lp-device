@@ -126,6 +126,14 @@ static int lit(int x0, int y0, int w, int h)
   return n;
 }
 
+/* Columns where something crosses the yellow/blue split (rows 15 and 16 both lit). */
+static int straddles(void)
+{
+  int n = 0;
+  for (int x = 0; x < 128; x++) { n += (lit(x, CFG_YELLOW_ROWS - 1, 1, 1) && lit(x, CFG_YELLOW_ROWS, 1, 1)) ? 1 : 0; }
+  return n;
+}
+
 static Rig *home(void)
 {
   UiEnv e;
@@ -740,4 +748,65 @@ TEST(ui_frames_every_screen)
   render(r, "goodnight");
   step(r, 1250U);
   render(r, "goodnight_fading");
+}
+
+TEST(ui_frames_respect_the_colour_split)
+{
+  UiEnv e;
+  Rig *r;
+  env_normal(&e);
+  e.today = EVENT_BIRTHDAY;
+  e.show_number = 22U;
+  r = rig_start(UI_START_HOME, &e);
+  step(r, 1000U);
+  press(r, BTN_NEXT);
+  for (int i = 0; i < 4; i++)
+  {
+    step(r, 400U);
+    render(r, NULL);
+    CHECK_EQ_INT(0, straddles());
+    press(r, BTN_NEXT);
+  }
+  r = music_list();
+  step(r, 400U);
+  render(r, NULL);
+  CHECK_EQ_INT(0, straddles());
+  press(r, BTN_OK);
+  step(r, 400U);
+  render(r, NULL);
+  CHECK_EQ_INT(0, straddles());   /* now playing */
+  env_normal(&e);
+  r = brightness(&e);
+  step(r, 400U);
+  render(r, NULL);
+  CHECK_EQ_INT(0, straddles());
+  e.brightness_locked = true;
+  e.battery_state = BATT_LOW;
+  r = brightness(&e);
+  step(r, 400U);
+  render(r, NULL);
+  CHECK_EQ_INT(0, straddles());
+  static const UiStart starts[] = { UI_START_LOW_NOTICE, UI_START_EMPTY_ICON, UI_START_PLEASE_CHARGE,
+                                    UI_START_CHARGING, UI_START_CLOCK_ERROR };
+  for (unsigned i = 0; i < sizeof(starts) / sizeof(starts[0]); i++)
+  {
+    env_normal(&e);
+    e.battery_state = (starts[i] == UI_START_CHARGING) ? BATT_CHARGING : BATT_LOW;
+    e.clock_trusted = (starts[i] != UI_START_CLOCK_ERROR);
+    r = rig_start(starts[i], &e);
+    for (int k = 0; k < 8; k++)   /* across the burn-in shifts too */
+    {
+      step(r, 400U);
+      r->now += (starts[i] == UI_START_CHARGING) ? CFG_UI_BURNIN_MS : 0U;
+      render(r, NULL);
+      CHECK_EQ_INT(0, straddles());
+      if (r->slept || ui_screen(&r->ui) == UI_SCR_HOME) { break; }
+    }
+  }
+  r = home();
+  press(r, BTN_SECRET);
+  press(r, BTN_NEXT);
+  step(r, 400U);
+  render(r, NULL);
+  CHECK_EQ_INT(0, straddles());   /* clock fix */
 }

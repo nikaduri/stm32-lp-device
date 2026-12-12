@@ -56,6 +56,10 @@
 #define CFG_SCREEN_W            128
 #define CFG_SCREEN_H            64
 #define CFG_STATUSBAR_H         9
+/* Two-colour panel: rows 0..CFG_YELLOW_ROWS-1 glow yellow, the rest blue,
+ * with a thin dark gap between them. The status bar and titles live in the
+ * yellow band; nothing should straddle the split. */
+#define CFG_YELLOW_ROWS         16
 
 /* ------------------------------------------------------------ ui timing */
 #define CFG_UI_SLIDE_MS         150U    /* menu card slide, list highlight */
