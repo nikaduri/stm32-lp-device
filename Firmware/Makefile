@@ -7,6 +7,10 @@
 #   make sleep      build/sleep/bringup_sleep.hex: full build that goes to Standby after the tests
 #   make standby    build/standby/bringup_standby.hex: no tests, straight to Standby (storage)
 #   make minimal    build/minimal/bringup_minimal.hex: test/minimal.c life sign only
+#   make app        build/app/frog.hex: the application firmware (app/ + drivers)
+#   make flash-app  program build/app/frog.hex
+#   make test       build and run the host unit tests (needs a host gcc)
+#                   make test FILTER=datetime runs only tests whose name matches
 #   make clean
 
 TARGET  ?= bringup
@@ -65,9 +69,31 @@ standby:
 minimal:
 	$(MAKE) TARGET=bringup_minimal BUILD=build/minimal SRCS=test/minimal.c
 
+# ---------------------------------------------------------------- application
+APP_SRCS := $(filter-out src/main.c src/bringup.c,$(wildcard src/*.c)) \
+            $(wildcard app/*.c) $(wildcard app/hw/*.c)
+
+app:
+	$(MAKE) TARGET=frog BUILD=build/app SRCS="$(APP_SRCS)"
+
+flash-app: app
+	STM32_Programmer_CLI -c port=SWD mode=UR -w build/app/frog.hex -v -rst
+
+# ---------------------------------------------------------------- host tests
+# Pure logic only: app/*.c (never app/hw/, never src/). Each workstream adds
+# test/host/test_<module>.c; fakes for the ports go in test/host/fake_*.c.
+HOST_CC     ?= gcc
+HOST_CFLAGS := -std=c11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Iapp -Itest/host
+TEST_SRCS   := $(wildcard app/*.c) $(wildcard test/host/*.c)
+
+test:
+	@mkdir -p build/test
+	$(HOST_CC) $(HOST_CFLAGS) $(TEST_SRCS) -o build/test/run_tests -lm
+	./build/test/run_tests $(FILTER)
+
 clean:
 	rm -rf build
 
 -include $(OBJS:.o=.d)
 
-.PHONY: all flash clean bottom sleep standby minimal
+.PHONY: all flash clean bottom sleep standby minimal app flash-app test
