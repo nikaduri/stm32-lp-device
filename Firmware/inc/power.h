@@ -1,7 +1,7 @@
 /**
  * @file    power.h
  * @brief   Board GPIO setup, power rails, battery/charger sensing, buttons,
- *          wake-up source and Standby entry.
+ *          wake-up source, Standby and Shutdown entry.
  *
  * Power tree (Sheet1/Sheet2):
  *   USB-C J1 -> VBUS_5V -> MCP73831 charger U7 -> VBAT (Li-ion on CON4,
@@ -33,6 +33,9 @@ typedef enum
   WAKE_STANDBY_BTN1,  /* left Standby through WKUP1 (PA0, BTN1) */
   WAKE_STANDBY_RTC,   /* left Standby through WKUP4 (PA2, RTC INT) */
   WAKE_STANDBY_OTHER, /* left Standby, no wake-up flag set */
+  WAKE_SHUTDOWN_BTN1, /* left Shutdown, WUF1 survived */
+  WAKE_SHUTDOWN_RTC,  /* left Shutdown, WUF4 survived */
+  WAKE_SHUTDOWN,      /* left Shutdown, source unknown: look at PA0 / PA2 */
 } wake_t;
 
 void        board_gpio_init(void);       /* all board pins to their run-mode state */
@@ -57,5 +60,11 @@ bool        rtc_int_active(void);        /* PA2, active low */
  * are kept through PWR_PUCRA. Turn VDD_SW off and arm the RTC first.
  * Wake-up is a reset, so this never returns. */
 void        power_enter_standby(void) __attribute__((noreturn));
+
+/* Shutdown (LPMS = 1xx, the lowest mode: no BOR, no SRAM, about 16 nA for
+ * the MCU), same wake-up pins and held pull-ups as Standby. Exit is a reset
+ * that clears PWR_SR1, so a marker in TAMP_BKP0R (kept in Shutdown) tells
+ * power_wake_reason() that the reset was a Shutdown exit. Never returns. */
+void        power_enter_shutdown(void) __attribute__((noreturn));
 
 #endif /* POWER_H */

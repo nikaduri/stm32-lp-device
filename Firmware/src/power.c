@@ -12,6 +12,23 @@
 
 #define VBAT_DIVIDER   2UL     /* R2 = R3 = 100k */
 #define VBAT_SETTLE_MS 10U     /* U3 turn-on + C2 10 nF through 50k */
+#define SHUTDOWN_MAGIC 0x53485554UL   /* "SHUT" in TAMP_BKP0R */
+
+/* Waits in Sleep mode (SysTick wakes the core every 1 ms) instead of
+ * spinning: same timing as delay_ms() at a fraction of the current. */
+static void sleep_ms(uint32_t ms)
+{
+  uint32_t t0 = millis();
+  while ((millis() - t0) < ms) { __WFI(); }
+}
+
+static void backup_write(uint32_t v)
+{
+  RCC->APBENR1 |= RCC_APBENR1_PWREN | RCC_APBENR1_RTCAPBEN;
+  PWR->CR1 |= PWR_CR1_DBP;
+  TAMP->BKP0R = v;
+  PWR->CR1 &= ~PWR_CR1_DBP;
+}
 
 void board_gpio_init(void)
 {
@@ -51,7 +68,7 @@ wake_t power_wake_reason(uint32_t *rcc_csr)
 {
   wake_t w = WAKE_POWER_ON;
 
-  RCC->APBENR1 |= RCC_APBENR1_PWREN;
+  RCC->APBENR1 |= RCC_APBENR1_PWREN | RCC_APBENR1_RTCAPBEN;
   if (rcc_csr != 0) { *rcc_csr = RCC->CSR; }
 
   if ((PWR->SR1 & PWR_SR1_SBF) != 0U)
@@ -60,6 +77,15 @@ wake_t power_wake_reason(uint32_t *rcc_csr)
     else if ((PWR->SR1 & PWR_SR1_WUF4) != 0U) { w = WAKE_STANDBY_RTC; }
     else                                      { w = WAKE_STANDBY_OTHER; }
   }
+  else if (TAMP->BKP0R == SHUTDOWN_MAGIC)
+  {
+    /* Shutdown exit resets PWR_SR1 on most parts; use the flags if they
+     * survived, otherwise the caller looks at the pins. */
+    if ((PWR->SR1 & PWR_SR1_WUF1) != 0U)      { w = WAKE_SHUTDOWN_BTN1; }
+    else if ((PWR->SR1 & PWR_SR1_WUF4) != 0U) { w = WAKE_SHUTDOWN_RTC; }
+    else                                      { w = WAKE_SHUTDOWN; }
+  }
+  if (TAMP->BKP0R != 0U) { backup_write(0U); }   /* a reset pin press is a cold boot again */
   PWR->SCR = PWR_SCR_CSBF | PWR_SCR_CWUF1 | PWR_SCR_CWUF2 | PWR_SCR_CWUF3 | PWR_SCR_CWUF4
            | PWR_SCR_CWUF5 | PWR_SCR_CWUF7;
   RCC->CSR |= RCC_CSR_RMVF;
@@ -76,6 +102,9 @@ const char *power_wake_str(wake_t w)
     case WAKE_STANDBY_BTN1:  return "STANDBY->BTN1";
     case WAKE_STANDBY_RTC:   return "STANDBY->RTC";
     case WAKE_STANDBY_OTHER: return "STANDBY->?";
+    case WAKE_SHUTDOWN_BTN1: return "SHUTDOWN->BTN1";
+    case WAKE_SHUTDOWN_RTC:  return "SHUTDOWN->RTC";
+    case WAKE_SHUTDOWN:      return "SHUTDOWN->?";
     default:                 return "POWER-ON/RESET";
   }
 }
@@ -86,7 +115,7 @@ void power_vdd_sw(bool on)
 {
   if (!on) { i2c_deinit(); }   /* don't drive the bus into an unpowered RTC pull-up net */
   gpio_write(VDD_SW_EN_PORT, VDD_SW_EN_PIN, on);
-  delay_ms(on ? 20U : 5U);     /* TPS22860 rise is about 1 ms; OLED RC reset is slower */
+  sleep_ms(on ? 20U : 5U);     /* TPS22860 rise is about 1 ms; OLED RC reset is slower */
   if (on) { i2c_init(); }      /* PE toggle: clean state after the bus was low */
 }
 
@@ -98,7 +127,7 @@ uint32_t power_vbat_mv(void)
   uint32_t raw;
   if (vdda == 0U) { return 0U; }
   gpio_set(VBAT_MEAS_EN_PORT, VBAT_MEAS_EN_PIN);
-  delay_ms(VBAT_SETTLE_MS);
+  sleep_ms(VBAT_SETTLE_MS);
   raw = adc_read(VBAT_ADC_CH, 8U);
   gpio_clr(VBAT_MEAS_EN_PORT, VBAT_MEAS_EN_PIN);
   return adc_raw_to_mv(raw, vdda) * VBAT_DIVIDER;
@@ -167,4 +196,56 @@ void power_enter_standby(void)
   __WFI();
 
   for (;;) { }   /* only reached if Standby entry failed */
+}
+
+/* ---------------------------------------------------------------- shutdown */
+
+void power_enter_shutdown(void)
+{
+  log_flush();
+  adc_deinit();
+  __disable_irq();
+
+  RCC->APBENR1 |= RCC_APBENR1_PWREN | RCC_APBENR1_RTCAPBEN;
+  backup_write(SHUTDOWN_MAGIC);
+
+  /* Pulls held in Shutdown (the GPIO registers are off):
+   *   PA0 BTN1 and PA2 RTC INT up: the wake-up pins idle high, and there is
+   *     no external pull-up on either. 0 A while nothing pulls them low.
+   *   PA3 buzzer gate, PA4 VDD_SW_EN, PA5 VBAT_MEAS_EN down: they already
+   *     have 1M pull-downs, this just makes "off" certain. Nothing drives
+   *     them, so no current.
+   * Everything else stays floating (Hi-Z, input buffers off in Shutdown). */
+  PWR->PUCRA = PWR_PUCRA_PU0 | PWR_PUCRA_PU2;
+  PWR->PDCRA = PWR_PDCRA_PD3 | PWR_PDCRA_PD4 | PWR_PDCRA_PD5;
+  PWR->PUCRB = 0U;
+  PWR->PDCRB = 0U;
+  PWR->CR3  |= PWR_CR3_APC;
+
+  /* Debug in low-power modes keeps clocks alive: off. */
+  DBGMCU->CR &= ~(DBGMCU_CR_DBG_STOP | DBGMCU_CR_DBG_STANDBY);
+
+  /* Wake-up pins 1 (BTN1) and 4 (RTC INT), falling edge / low level. */
+  PWR->CR3 &= ~(PWR_CR3_EWUP1 | PWR_CR3_EWUP2 | PWR_CR3_EWUP3 | PWR_CR3_EWUP4
+              | PWR_CR3_EWUP5 | PWR_CR3_EWUP7);
+  PWR->CR4 |= PWR_CR4_WP1 | PWR_CR4_WP4;
+  PWR->SCR  = PWR_SCR_CSBF | PWR_SCR_CWUF1 | PWR_SCR_CWUF2 | PWR_SCR_CWUF3 | PWR_SCR_CWUF4
+            | PWR_SCR_CWUF5 | PWR_SCR_CWUF7;
+  PWR->CR3 |= PWR_CR3_EWUP1 | PWR_CR3_EWUP4;
+
+  /* LPMS = 1xx: Shutdown */
+  PWR->CR1 = (PWR->CR1 & ~PWR_CR1_LPMS) | PWR_CR1_LPMS_2;
+  SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk;
+  /* Nothing pending may abort the entry (WFI wakes on pending IRQs even
+   * with interrupts masked). */
+  SysTick->CTRL = 0U;
+  SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+  NVIC->ICER[0] = 0xFFFFFFFFUL;
+  NVIC->ICPR[0] = 0xFFFFFFFFUL;
+  __DSB();
+  __WFI();
+
+  /* Only reached if the entry was refused: never stay awake by accident.
+   * The marker is set, so the reset is handled like a Shutdown wake-up. */
+  NVIC_SystemReset();
 }
