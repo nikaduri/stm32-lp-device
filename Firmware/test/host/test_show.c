@@ -10,7 +10,7 @@
 static uint8_t s_fb[GFX_BUF_SIZE];
 static void tone(void *ctx, uint16_t hz) { (void)ctx; (void)hz; }
 static void quiet(void *ctx) { (void)ctx; }
-static const TonePort k_tone = { NULL, tone, quiet };
+static const TonePort k_tone = { NULL, tone, quiet, NULL };
 
 typedef struct { Show show; Frog frog; MusicPlayer mp; } Rig;
 
