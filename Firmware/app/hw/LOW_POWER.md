@@ -18,7 +18,7 @@ cannot (PA15 and PA9 are not wake-up pins).
 
 The **+3 V domain** (MCU, RTC, LDO) is about **0.1 µA**, which meets the target.
 The **whole board at the battery** is about **4.4 µA**, set almost entirely by the
-battery protection IC (BQ29700), which the firmware cannot turn off. 4.4 �A is about
+battery protection IC (BQ29700), which the firmware cannot turn off. 4.4 µA is about
 39 mAh a year, less than the cell's own self-discharge (a few % a month).
 
 To get the board itself near 0.1 µA the protection IC would need a lower-current part
