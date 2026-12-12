@@ -24,6 +24,13 @@
 #define CFG_MIN_AGE             22U
 #define CFG_UTC_OFFSET_MIN      240     /* used only by the settime tool */
 
+/* An RTC alarm wake counts as the event only this many seconds after its
+ * 00:00:00 start (boot takes well under a second). */
+#define CFG_EVENT_WAKE_GRACE_S  120U
+/* Going to sleep this close before an event start, the 1 Hz countdown wakes
+ * us instead of the date alarm, so arming can never race the alarm minute. */
+#define CFG_EVENT_NEAR_S        10U
+
 /* ------------------------------------------------------------ timing */
 #define CFG_FRAME_MS            33U     /* ~30 fps */
 #define CFG_IDLE_SLEEP_MS       30000U  /* no press -> goodnight -> Shutdown */
