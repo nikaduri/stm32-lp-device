@@ -178,3 +178,39 @@ TEST(show_dump_key_frames)
   }
   CHECK(true);
 }
+
+/* SHOW_ANIM=1 make test FILTER=show_anim writes both shows as frame strips
+ * (build/test/anim_show_*.pbms) for preview GIFs. Off by default. */
+static void anim_show(EventKind kind, uint16_t number, const char *name)
+{
+  char path[96];
+  Rig r;
+  FILE *out;
+  uint32_t len;
+  snprintf(path, sizeof(path), "build/test/anim_show_%s.pbms", name);
+  out = fopen(path, "wb");
+  if (out == NULL) { return; }
+  rig_start(&r, kind, number, 2024U, 0U);
+  len = show_length_ms(&r.show);
+  for (uint32_t t = 0; t < len; t += CFG_FRAME_MS)
+  {
+    mp_update(&r.mp, t);
+    show_update(&r.show, t);
+    if ((t / CFG_FRAME_MS) % 3U != 0U) { continue; }
+    frame_hash(&r, t);
+    fprintf(out, "P1\n128 64\n");
+    for (int y = 0; y < 64; y++)
+    {
+      for (int x = 0; x < 128; x++) { fputc((s_fb[x + (y / 8) * 128] >> (y & 7)) & 1 ? '1' : '0', out); }
+      fputc('\n', out);
+    }
+  }
+  fclose(out);
+}
+
+TEST(show_anim_dump)
+{
+  if (getenv("SHOW_ANIM") == NULL) { return; }
+  anim_show(EVENT_BIRTHDAY, 22U, "birthday");
+  anim_show(EVENT_NEW_YEAR, 2027U, "newyear");
+}

@@ -41,6 +41,10 @@ enum { N_COUNTDOWN = 0, N_FIREWORKS, N_YEAR, N_SONG, N_FINALE, N_END };
 #define FROG_NUM_SMALL  8U
 #define FROG_DEN        16U
 #define GROUND_Y        63
+/* The panel's top 16 rows glow yellow, the rest blue: numbers stay whole in
+ * the blue part, the sky effects and the year up top use the yellow band. */
+#define YELLOW_ROWS     16
+#define NUM_Y           28   /* centre of the age in the blue part */
 
 typedef struct
 {
@@ -361,7 +365,7 @@ static void draw_firework(Canvas *c, int16_t x0, int16_t cx, int16_t cy, int32_t
     return;
   }
   if (age < 70) { art_fill_ellipse(c, cx, cy, 3, 3, INK_WHITE); return; }   /* flash */
-  n = (kind == BURST_HEART) ? 18U : ((kind == BURST_DOUBLE) ? 12U : 14U);
+  n = (kind == BURST_HEART) ? 20U : ((kind == BURST_DOUBLE) ? 14U : 18U);
   {
     int32_t k = art_ease_out((age * 256) / 1000);
     int32_t droop = ((int32_t)age * age) / 90000;      /* gravity */
@@ -468,7 +472,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       int32_t walk = art_ease_out(prog(ts, 0, 3000));
       int16_t fx = lerp(-34, STOP_X, walk);
       int16_t bob = (int16_t)((ts < 3000U) ? (((ts / 220U) & 1U) ? -1 : 0) : 0);
-      int16_t head_y = (int16_t)(GROUND_Y - (49 * FROG_NUM_SMALL) / FROG_DEN + bob);   /* cake bottom on the head */
+      int16_t head_y = (int16_t)(GROUND_Y - (52 * FROG_NUM_SMALL) / FROG_DEN + bob);   /* cake bottom on the head */
       int16_t cake_x = fx, cake_y = head_y;
       uint8_t num = FROG_NUM_SMALL;
       int32_t drop = art_ease_back(prog(ts, 2700, 3200));
@@ -517,18 +521,18 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       int32_t k2 = art_ease_out(prog((ts > 70U) ? ts - 70U : 0U, 300, 3300));
       uint16_t v2 = (uint16_t)(1 + ((int32_t)(s->number > 0U ? s->number - 1U : 0U) * k2) / 256);
       int16_t pop = (v != v2) ? -2 : 0;
-      int16_t cell = 4;
+      int16_t cell = 3;
       int32_t slide = art_ease_in_out(prog(ts, 0, 400));
       draw_cake(c, lerp(CAKE_X, CAKE_X + 8, slide), cake_base);
       draw_candle(c, lerp(CAKE_X, CAKE_X + 8, slide), (int16_t)(cake_base - CAKE_TOP), now, 3U, false);
       frog_at(s, c, now, lerp(FROG_X, (int16_t)(FROG_X - 14), slide), FROG_NUM_BIG);
       if (ts < 300U) { break; }
-      if ((ts >= 3300U) && (ts < 3500U)) { cell = 5; }     /* last number pops */
-      if (ts >= 3300U) { draw_sparkles(c, seed, now, 64, 17, 40, 15, 7); }
-      art_digits(c, 64, (int16_t)(17 + pop), v, cell, INK_WHITE);
+      if ((ts >= 3300U) && (ts < 3500U)) { cell = 4; }     /* last number pops */
+      if (ts >= 3300U) { draw_sparkles(c, seed, now, 64, NUM_Y, 26, 14, 7); }
+      art_digits(c, 64, (int16_t)(NUM_Y + pop), v, cell, INK_WHITE);
       if (ts >= 3300U)
       {
-        draw_firework(c, 64, 64, 17, (int32_t)(ts - 3300U), BURST_RING, 34, seed);
+        draw_firework(c, 64, 64, NUM_Y, (int32_t)(ts - 3300U), BURST_RING, 36, seed);
         draw_confetti(c, seed, ts - 3300U, 28U, false);
       }
       break;
@@ -542,7 +546,7 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       draw_cake(c, CAKE_X + 8, cake_base);
       draw_candle(c, CAKE_X + 8, (int16_t)(cake_base - CAKE_TOP), now + ((ts > 800U) ? 400U : 0U), flame, false);
       frog_at(s, c, now, (int16_t)(FROG_X - 14), FROG_NUM_BIG);
-      art_digits(c, 64, 17, s->number, 4, INK_WHITE);
+      art_digits(c, 64, NUM_Y, s->number, 3, INK_WHITE);
       if ((ts > 700U) && (ts < 1300U))
       {
         int32_t k = prog(ts, 700, 1300);
@@ -574,12 +578,13 @@ static void draw_birthday(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       /* the cake slides away, the number comes down, the frog hugs it, the
        * confetti settles */
       int32_t k = art_ease_in_out(prog(ts, 0, 700));
-      int16_t nx = lerp(64, 80, k), ny = lerp(17, 34, k);
+      int16_t nx = 64, ny = lerp(NUM_Y, 32, k);
+      int16_t cell = (k > 128) ? 4 : 3;
       int16_t cake_x = lerp((int16_t)(CAKE_X + 8), 160, k);
       draw_cake(c, cake_x, cake_base);
       draw_candle(c, cake_x, (int16_t)(cake_base - CAKE_TOP), now, 0U, false);
-      art_digits(c, nx, ny, s->number, 4, INK_WHITE);
-      frog_at(s, c, now, lerp((int16_t)(FROG_X - 14), 46, k), FROG_NUM_BIG);
+      art_digits(c, nx, ny, s->number, cell, INK_WHITE);
+      frog_at(s, c, now, lerp((int16_t)(FROG_X - 14), 64, k), FROG_NUM_BIG);
       draw_sparkles(c, seed, now, nx, ny, 30, 18, 4);
       draw_confetti(c, seed, ts + 9700U, 28U, true);
       break;
@@ -602,30 +607,34 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
     {
       /* 3, 2, 1: each number pops in big, shrinks a little and fades */
       uint32_t i = ts / 1500U, tt = ts % 1500U;
-      int16_t cell = (tt < 90U) ? 8 : ((tt < 180U) ? 7 : 6);
+      int16_t cell = (tt < 90U) ? 7 : 6;
       if (i > 2U) { i = 2U; }
-      if (tt < 1250U) { art_digits(c, 52, 27, (uint16_t)(3U - i), cell, INK_WHITE); }
-      else { art_digits(c, 52, 27, (uint16_t)(3U - i), 6, INK_LIGHT50); }
+      if (tt < 1250U) { art_digits(c, 50, 40, (uint16_t)(3U - i), cell, INK_WHITE); }
+      else { art_digits(c, 50, 40, (uint16_t)(3U - i), 6, INK_LIGHT50); }
       frog_at(s, c, now, 104, FROG_NUM_SMALL);
       break;
     }
     case N_FIREWORKS:
-      draw_fireworks(c, seed, ts, 200U, N_FIREWORKS_MS, 650U, 14, 114, 8, 30, 15);
+      draw_fireworks(c, seed, ts, 200U, N_FIREWORKS_MS, 650U, 16, 112, 8, 22, 19);
       frog_at(s, c, now, 64, FROG_NUM_SMALL);
       break;
     case N_YEAR:
     {
       /* one big rocket, a huge ring, and the year bursts out of it */
       int32_t age = (int32_t)ts - 1100;
-      draw_fireworks(c, seed ^ 0x77U, ts, 0U, 800U, 400U, 10, 118, 8, 24, 12);
-      draw_firework(c, 64, 64, 24, age, BURST_DOUBLE, 40, seed);
+      draw_fireworks(c, seed ^ 0x77U, ts, 0U, 800U, 400U, 10, 118, 6, 14, 14);
+      draw_firework(c, 64, 64, NUM_Y, age, BURST_DOUBLE, 44, seed);
       if (age >= 0)
       {
         int32_t k = art_ease_back(prog((uint32_t)age, 0, 600));
         int16_t cell = (int16_t)(1 + (k * 2 + 128) / 256);
+        if (cell > 3) { cell = 3; }
         if (cell < 1) { cell = 1; }
-        art_digits(c, 64, 24, s->number, cell, INK_WHITE);
-        if (age > 400) { draw_sparkles(c, seed, now, 64, 24, 44, 16, 6); }
+        /* the year rises into the yellow band by the end of the scene */
+        int16_t yy = lerp(NUM_Y, 8, art_ease_in_out(prog((uint32_t)age, 3600, 5300)));
+        if (age > 3600) { cell = (yy < 18) ? 2 : 3; }
+        art_digits(c, 64, yy, s->number, cell, INK_WHITE);
+        if (age > 400) { draw_sparkles(c, seed, now, 64, yy, 44, 12, 6); }
       }
       frog_at(s, c, now, 64, FROG_NUM_SMALL);
       break;
@@ -635,10 +644,10 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       /* Christmas song: the year up top, fireworks at the sides, the frog
        * in its party hat waving a sparkler */
       uint32_t song_len = ss->scene_at[N_FINALE] - ss->scene_at[N_SONG];
-      draw_fireworks(c, seed ^ 0x1234U, ts, 300U, song_len, 1500U, 8, 30, 8, 30, 11);
-      draw_fireworks(c, seed ^ 0x4321U, ts, 1050U, song_len, 1500U, 98, 120, 8, 30, 11);
-      art_digits(c, 64, 12, s->number, 2, INK_WHITE);
-      draw_sparkles(c, seed, now, 64, 12, 28, 9, 3);
+      draw_fireworks(c, seed ^ 0x1234U, ts, 300U, song_len, 1500U, 10, 26, 10, 30, 13);
+      draw_fireworks(c, seed ^ 0x4321U, ts, 1050U, song_len, 1500U, 102, 118, 10, 30, 13);
+      art_digits(c, 64, 8, s->number, 2, INK_WHITE);
+      draw_sparkles(c, seed, now, 64, 8, 34, 7, 3);
       frog_at(s, c, now, 64, FROG_NUM_BIG);
       break;
     }
@@ -649,12 +658,12 @@ static void draw_new_year(const Show *s, Canvas *c, uint32_t now, uint32_t t)
       for (i = 0; i < 7U; i++)
       {
         uint32_t h = hash2(seed ^ 0xF1A1EU, i);
-        int16_t cx = (int16_t)(12 + (h % 104U)), cy = (int16_t)(8 + ((h >> 8) % 22U));
+        int16_t cx = (int16_t)(12 + (h % 104U)), cy = (int16_t)(6 + ((h >> 8) % 26U));
         draw_firework(c, cx, cx, cy, (int32_t)ts - 700 - (int32_t)(i * 160U + (h >> 20) % 120U), (uint8_t)(i % BURST_KINDS), (int16_t)(14 + (h >> 28)), h);
       }
-      draw_firework(c, 64, 64, 22, (int32_t)ts - 1700, BURST_HEART, 30, seed ^ 3U);
+      draw_firework(c, 64, 64, 30, (int32_t)ts - 1700, BURST_HEART, 30, seed ^ 3U);
       if (ts > 2600U) { draw_sparkles(c, seed, now, 64, 22, 60, 20, (uint8_t)((ts < 5000U) ? 8U : 3U)); }
-      art_digits(c, 64, 12, s->number, 2, INK_WHITE);
+      art_digits(c, 64, 8, s->number, 2, INK_WHITE);
       frog_at(s, c, now, 64, FROG_NUM_BIG);
       break;
     }
