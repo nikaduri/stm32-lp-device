@@ -34,48 +34,97 @@ enum { _16 = 0, _8 = 1, _8d = 2, _4 = 3, _4d = 4, _2 = 5, _2d = 6, _1 = 7 };
 #define R(d)       (d)
 #define TIE(d)     ((31 << 3) | (d))
 /* ===================================================== 1. Lonely Day
- * System of a Down, 2005. G# minor, 6/8, dotted quarter = 76.
- * The guitar intro (the arpeggios that run under the verses) is from a
- * guitar tab; the sung lines are by ear. Four octaves up. */
+ * System of a Down, 2005. Melody from the piano/vocal score Nika sent
+ * (MuseScore, A minor, 3/4, bars 31-102); bars 1-30 were not in it, so the
+ * intro is the guitar arpeggio (two octaves up) and verse 1 is built from
+ * the verse 2 phrases with verse 1's words. Played in G# minor, the key of
+ * the record (score + 23 semitones). One 3/4 bar = 12 sixteenths. */
 #undef LO
 #undef SHIFT
-#define LO    Ds2
-#define SHIFT 48
+#define LO    E4
+#define SHIFT 23
 
-/* the riff: G#m(add11), A#m7b5/E, B(add9), D#7, one 6/8 bar each */
-#define LD_R1 N(Gs2,_8), N(Ds3,_8), N(Gs3,_8), N(B3,_8), N(Gs3,_8), N(Cs3,_8)
-#define LD_R2 N(E2,_8),  N(Cs3,_8), N(Gs3,_8), N(As3,_8), N(Gs3,_8), N(Cs3,_8)
-#define LD_R3 N(B2,_8),  N(Ds3,_8), N(Fs3,_8), N(B3,_8), N(Fs3,_8), N(Cs3,_8)
-#define LD_R4 N(Ds2,_8), N(Ds3,_8), N(G3,_8),  N(As3,_8), N(G3,_8), N(Cs3,_8)
+/* intro arpeggio: Am(add11), Bm7b5/F, C(add9), E7 */
+#define LD_R1 N(A4,_8), N(E5,_8), N(A5,_8), N(C6,_8), N(A5,_8), N(D5,_8)
+#define LD_R2 N(F4,_8), N(D5,_8), N(A5,_8), N(B5,_8), N(A5,_8), N(D5,_8)
+#define LD_R3 N(C5,_8), N(E5,_8), N(G5,_8), N(C6,_8), N(G5,_8), N(D5,_8)
+#define LD_R4 N(E4,_8), N(E5,_8), N(Gs5,_8), N(B5,_8), N(Gs5,_8), N(D5,_8)
 #define LD_RIFF LD_R1, LD_R2, LD_R3, LD_R4
-/* "Such a lonely day" */
-#define LD_SUCH   N(B3,_8), N(B3,_8), N(Cs4,_8), N(B3,_8), N(Gs3,_4)
-/* "and it's mine" / "should be banned" */
-#define LD_MINE   N(Gs3,_8), N(As3,_8), N(B3,_4d), R(_8)
-/* "the most loneliest" / "it's a day that I" */
-#define LD_MOST   N(B3,_8), N(B3,_8), N(Cs4,_4), N(B3,_8), N(As3,_8)
-/* "day of my life" */
-#define LD_LIFE   N(Gs3,_8), N(As3,_8), N(B3,_8), N(As3,_4d)
-#define LD_LIFE_E N(Gs3,_8), N(As3,_8), N(As3,_8), N(Gs3,_4d)
-/* "And if you go / I wanna go / with you" */
-#define LD_IFGO   N(Gs3,_8), N(As3,_8), N(B3,_8), N(Cs4,_4d)
-#define LD_WANNA  N(Cs4,_8), N(B3,_8), N(As3,_8), N(B3,_4d)
-#define LD_WITH   N(As3,_4d), N(Gs3,_4d)
+
+/* "Such a | lonely day" (bars 41-42) */
+#define LD_SUCH    R(_2), N(C5,_8), N(A4,_8), N(C5,_8), N(A4,_8), N(B4,_2)
+/* "and it's | mine" (43-44) */
+#define LD_MINE    R(_2), N(A4,_8), N(A4,_8), N(E4,_2d)
+/* "shouldn't ex- | ist" (35-36), also "should be banned" */
+#define LD_EXIST   R(_2), N(A4,_16), N(A4,_16), N(A4,_8), N(A4,_8d), N(Gs4,_2), R(_16)
+/* "It's a | day that I'll never | miss | ..." (37-40), also "I can't stand" */
+#define LD_NEVER   R(_2), N(A4,_16), N(A4,_8d),                                   \
+                   N(D5,_4), N(C5,_8), N(D5,_4), N(C5,_16), N(B4,_16),            \
+                   N(C5,_16), N(B4,_16), N(A4,_2), N(C5,_8),                      \
+                   N(B4,_16), N(A4,_16), N(Gs4,_2), R(_8)
+/* "The most | loneliest day in my" (45-46) */
+#define LD_MOST    R(_2), N(A4,_16), N(A4,_8d),                                   \
+                   N(A4,_8), N(B4,_8), N(C5,_8), N(D5,_8), N(C5,_8), N(B4,_8)
+/* "life" (47-48, and 31-32) */
+#define LD_LIFE_C  N(C5,_2), N(D5,_8), N(C5,_8), N(B4,_2d)
+#define LD_LIFE_B  N(B4,_2), N(D5,_8), N(C5,_8), N(B4,_2d)
+/* chorus "And if you | go, | I want to | go with you" (49-52) */
+#define LD_IFYOU   R(_4), R(_8), N(C5,_8), N(C5,_8), N(C5,_8), N(B4,_2d),         \
+                   R(_4), R(_8), N(B4,_8), N(B4,_8), N(B4,_8)
 
 static const uint8_t k_lonely_day[] =
 {
   LD_RIFF, LD_RIFF,
-  LD_SUCH, LD_MINE, LD_MOST, LD_LIFE,                     /* such a lonely day, and it's mine, the most loneliest day of my life */
-  LD_SUCH, LD_MINE, LD_MOST, N(As3,_4d), N(Gs3,_4d),       /* such a lonely day, should be banned, it's a day that I can't stand */
-  LD_MOST, LD_LIFE, LD_MOST, LD_LIFE_E,                   /* the most loneliest day of my life (x2) */
-  LD_IFGO, LD_WANNA, LD_WITH, LD_R4,                      /* and if you go, I wanna go with you */
-  LD_IFGO, LD_WANNA, LD_WITH, LD_R4,                      /* and if you die, I wanna die with you */
-  LD_MOST, N(Gs3,_4), N(As3,_8), N(Gs3,_4d),              /* take your hand and walk away */
-  LD_RIFF,
-  LD_SUCH, LD_MINE, LD_MOST,                              /* such a lonely day, and it's mine, it's a day that I'm */
-  N(As3,_8), N(Gs3,_8), N(As3,_8), N(Gs3,_4d), TIE(_2d),  /* glad I survived */
-  LD_R1, N(Gs2,_2d),
+  /* verse 1 */
+  LD_SUCH, LD_MINE, LD_MOST, LD_LIFE_C,          /* such a lonely day, and it's mine, the most loneliest day of my life */
+  LD_SUCH, LD_EXIST, LD_NEVER,                   /* such a lonely day, should be banned, it's a day that I can't stand */
+  LD_MOST, LD_LIFE_C, LD_MOST, LD_LIFE_B,        /* the most loneliest day of my life (x2) */
+  /* verse 2 (bars 33-48) */
+  N(A4,_2), N(C5,_8), N(A4,_8), N(C5,_8), N(A4,_8), N(B4,_2),
+  LD_EXIST, LD_NEVER,                            /* shouldn't exist, it's a day that I'll never miss */
+  LD_SUCH, LD_MINE, LD_MOST, LD_LIFE_C,          /* such a lonely day, and it's mine, the most loneliest day in my life */
+  /* chorus (49-61) */
+  LD_IFYOU, N(C5,_8), N(B4,_8), N(A4,_2),        /* and if you go, I want to go with you */
+  LD_IFYOU, N(C5,_8), N(D5,_8), N(C5,_2),        /* and if you die, I want to die with you */
+  R(_4), R(_8), N(C5,_4d), TIE(_4d), N(C5,_4d),  /* take your */
+  N(B4,_4d), N(B4,_4d), N(D5,_4d), N(D5,_4d),    /* hand and walk a- */
+  N(C5,_2d),                                     /* way */
+  /* (62-64) */
+  N(C5,_8), N(B4,_8), N(A4,_8), N(Gs4,_4), N(A4,_8),
+  N(Gs4,_2), R(_8), N(C5,_8),
+  N(B4,_4), N(Gs4,_8), N(D5,_4d),
+  /* solo (65-76) */
+  N(C5,_16), N(B4,_16), N(C5,_16), N(D5,_8d), N(C5,_16), N(B4,_16), N(C5,_16), N(E5,_8d),
+  N(C5,_16), N(B4,_16), N(C5,_16), N(F5,_8d), N(C5,_16), N(B4,_16), N(C5,_16), N(G5,_8d),
+  N(A5,_8), N(G5,_8), N(F5,_8), N(E5,_8), N(F5,_8), N(E5,_8),
+  N(F5,_8), N(E5,_8), N(D5,_8), N(D5,_8), N(E5,_8), N(E5,_8),
+  N(E5,_4), N(B5,_16), N(B5,_16), N(B5,_16), N(B5,_16), N(B5,_16), N(B5,_16), N(B5,_16), N(B5,_16),
+  N(A5,_16), N(A5,_16), N(B5,_16), N(G5,_16), N(G5,_16), N(A5,_16),
+  N(F5,_16), N(F5,_16), N(G5,_16), N(E5,_16), N(E5,_16), N(F5,_16),
+  N(G5,_16), N(F5,_16), N(E5,_16), N(D5,_16), N(C5,_16), N(B4,_16),
+  N(C5,_16), N(D5,_16), N(E5,_16), N(E5,_16), N(D5,_16), N(C5,_16),
+#define LD_RUN N(C5,_16), N(D5,_16), N(E5,_16), N(F5,_16), N(E5,_16), N(D5,_16)
+  LD_RUN, LD_RUN, LD_RUN, LD_RUN, LD_RUN, LD_RUN, LD_RUN, LD_RUN, LD_RUN, LD_RUN,
+  /* the most loneliest day of my life, up an octave (77-80) */
+  N(A5,_2), N(A5,_16), N(A5,_8d),
+  N(A5,_8), N(B5,_8), N(C6,_8), N(D6,_8), N(C6,_8), N(B5,_8),
+  N(C6,_2), N(D6,_8), N(C6,_8), N(B5,_2d),
+  /* (81-84) */
+  LD_MOST, LD_LIFE_B,
+  /* (85-92) */
+  R(_2), N(A5,_16), N(A5,_8d),
+  N(A5,_8), N(A5,_8), N(A5,_8), N(A5,_8), N(B5,_8), N(C6,_8),
+  N(B5,_16), N(A5,_16), N(G5,_2), N(E5,_8),
+  N(A5,_8), N(G5,_2), N(D5,_8),
+  N(C5,_4d), N(A4,_4d), N(B4,_4d), N(G4,_4d), N(A4,_4d), N(E4,_4d), N(E4,_2d),
+  /* last verse (93-100): such a lonely day, and it's mine, it's a day that I'm glad I survived */
+  LD_SUCH, LD_MINE,
+  R(_2), N(A4,_16), N(A4,_8d),
+  N(D5,_4), N(C5,_16), N(C5,_16), N(D5,_4), N(C5,_16), N(B4,_16),
+  N(C5,_16), N(B4,_16), N(A4,_2), N(C5,_8),
+  N(B4,_16), N(A4,_16), N(Gs4,_2), TIE(_8), R(_2d),
 };
+#undef LD_RUN
 
 /* ===================================================== 2. Happy Birthday
  * 3/4, in C, two octaves up. */
@@ -221,7 +270,7 @@ static const uint8_t k_santa_claus[] = { SC_VERSE, SC_VERSE };
 
 static const SongDef k_songs[SONG_COUNT] =
 {
-  [SONG_LONELY_DAY]         = SONG_AT("Lonely Day",          k_lonely_day,         Ds2, 48, 132U, 6U),
+  [SONG_LONELY_DAY]         = SONG_AT("Lonely Day",          k_lonely_day,         E4,  23, 132U, 6U),
   [SONG_HAPPY_BIRTHDAY]     = SONG_AT("Happy Birthday",      k_happy_birthday,     G4,  24, 150U, 4U),
   [SONG_JINGLE_BELLS]       = SONG_AT("Jingle Bells",        k_jingle_bells,       G4,  24, 115U, 4U),
   [SONG_WE_WISH_YOU]        = SONG_AT("We Wish You",         k_we_wish_you,        D4,  29, 107U, 4U),
