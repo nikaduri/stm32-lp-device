@@ -14,7 +14,7 @@
 
 static void tone(void *ctx, uint16_t f) { (void)ctx; (void)f; }
 static void silence(void *ctx)          { (void)ctx; }
-static const TonePort k_tone = { NULL, tone, silence };
+static const TonePort k_tone = { NULL, tone, silence, NULL };
 
 typedef struct
 {
