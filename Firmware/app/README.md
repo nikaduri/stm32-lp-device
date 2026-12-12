@@ -17,6 +17,11 @@ wake cause, settings, the RTC time and battery once a second with the screen
 and idle time, every button, screen change and power decision, and the sleep.
 It is `APP_LOG()` in `hw/app_log.h`, switched by `CFG_UART_LOG` in `config.h`.
 
+BTN2 long press (0.8 s, `BTN_HOME`): from the menu, any list, Sound,
+Brightness (the preview is undone) or a song, straight home; a show is
+skipped; on the home screen the frog says goodnight and the device shuts
+down. Holding both buttons is still only the 10 s clock-fix secret.
+
 Sound menu (Menu > Sound): Volume Low / Medium / High sets the buzzer PWM duty
 (`CFG_VOL_SHIFT_*`, plays a giggle sample), Clicks On / Off mutes the button
 clicks and the boop giggle. Songs and the show always play. Both are saved

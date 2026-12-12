@@ -33,7 +33,7 @@
 static const char *const k_wake_name[]  = { "cold", "BTN1", "RTC" };
 static const char *const k_cw_name[]    = { "none", "event", "false-alarm", "poll" };
 static const char *const k_batt_name[]  = { "normal", "low", "EMPTY", "charging", "full" };
-static const char *const k_btn_name[]   = { "-", "NEXT(BTN1)", "BACK(BTN1 long)", "OK(BTN2)", "SECRET" };
+static const char *const k_btn_name[]   = { "-", "NEXT(BTN1)", "BACK(BTN1 long)", "OK(BTN2)", "SECRET", "HOME(BTN2 long)" };
 static const char *const k_pp_name[]    = { "stay", "charge-screen", "goodnight", "empty-shutdown" };
 static const char *const k_vol_name[]   = { "low", "medium", "high" };
 static const char *const k_scr_name[UI_SCR_COUNT] = {

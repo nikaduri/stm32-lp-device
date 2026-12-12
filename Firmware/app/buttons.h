@@ -9,6 +9,7 @@
  *   BTN1 short  -> BTN_NEXT      (released before CFG_LONG_PRESS_MS)
  *   BTN1 long   -> BTN_BACK      (fires once at CFG_LONG_PRESS_MS, not on release)
  *   BTN2 short  -> BTN_OK
+ *   BTN2 long   -> BTN_HOME      (fires once at CFG_LONG_PRESS_MS, not on release)
  *   both held   -> BTN_SECRET    (fires once after CFG_SECRET_HOLD_MS; nothing
  *                                 else fires for a press that is part of it)
  * The BTN1 press that woke the device is swallowed until it is released.
@@ -33,6 +34,7 @@ typedef enum
   BTN_BACK,
   BTN_OK,
   BTN_SECRET,
+  BTN_HOME,         /* BTN2 long: menu -> home, home -> goodnight and Shutdown */
 } ButtonEvent;
 
 /* One debounced button. Private to buttons.c. */
@@ -51,6 +53,7 @@ typedef struct
     ButtonDebounce b1, b2;
     bool        b1_ignore;      /* the press that woke us, until released */
     bool        b1_long_fired;  /* BACK already sent for this press */
+    bool        b2_long_fired;  /* HOME already sent for this press */
     bool        combo;          /* both were down: no NEXT/BACK/OK until both up */
     bool        secret_fired;
     uint32_t    both_ms;        /* when both became down */

@@ -48,9 +48,37 @@ TEST(buttons_btn2_short_is_ok)
 {
   Buttons b; ButtonEvent ev[8];
   buttons_init(&b, false, 0);
-  CHECK_EQ_INT(0, feed(&b, false, true, 0, 2000, ev, 0));   /* even when held long */
-  REQUIRE(feed(&b, false, false, 2000, 2200, ev, 0) == 1);
+  CHECK_EQ_INT(0, feed(&b, false, true, 0, 700, ev, 0));
+  REQUIRE(feed(&b, false, false, 700, 900, ev, 0) == 1);
   CHECK_EQ_INT(BTN_OK, ev[0]);
+}
+
+TEST(buttons_btn2_long_is_home_once_at_800ms_not_on_release)
+{
+  Buttons b; ButtonEvent ev[8]; uint32_t t[8];
+  buttons_init(&b, false, 1000);
+  REQUIRE(feed(&b, false, true, 1000, 4000, ev, t) == 1);
+  CHECK_EQ_INT(BTN_HOME, ev[0]);
+  CHECK(t[0] >= 1000 + CFG_LONG_PRESS_MS && t[0] < 1000 + CFG_LONG_PRESS_MS + FRAME);
+  CHECK_EQ_INT(0, feed(&b, false, false, 4000, 4300, ev, 0));   /* no OK after it */
+  CHECK_EQ_INT(0, feed(&b, false, true, 4300, 4600, ev, 0));    /* next press is fresh */
+  REQUIRE(feed(&b, false, false, 4600, 4800, ev, 0) == 1);
+  CHECK_EQ_INT(BTN_OK, ev[0]);
+}
+
+TEST(buttons_btn2_long_does_not_get_in_the_way_of_the_secret)
+{
+  Buttons b; ButtonEvent ev[8];
+  buttons_init(&b, false, 0);
+  /* both pressed together: only the secret, no HOME, BACK or OK */
+  REQUIRE(feed(&b, true, true, 0, CFG_SECRET_HOLD_MS + 500U, ev, 0) == 1);
+  CHECK_EQ_INT(BTN_SECRET, ev[0]);
+  CHECK_EQ_INT(0, feed(&b, false, false, CFG_SECRET_HOLD_MS + 500U, CFG_SECRET_HOLD_MS + 800U, ev, 0));
+  /* BTN1 a little after BTN2 (under 0.8 s): still only the secret */
+  buttons_init(&b, false, 0);
+  CHECK_EQ_INT(0, feed(&b, false, true, 0, 400, ev, 0));
+  REQUIRE(feed(&b, true, true, 400, 400 + CFG_SECRET_HOLD_MS + 300U, ev, 0) == 1);
+  CHECK_EQ_INT(BTN_SECRET, ev[0]);
 }
 
 TEST(buttons_btn1_long_fires_once_at_800ms_not_on_release)

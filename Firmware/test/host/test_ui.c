@@ -1025,3 +1025,66 @@ TEST(ui_clock_fix_idle_returns_to_clock_error_when_untrusted)
   step(r, CFG_UI_FIX_IDLE_MS + 1000U);
   CHECK_EQ_INT(UI_SCR_CLOCK_ERROR, ui_screen(&r->ui));
 }
+
+/* ------------------------------------------------------------ BTN2 long = HOME */
+
+TEST(ui_home_long_btn2_leaves_every_menu_screen)
+{
+  UiEnv e;
+  Rig *r = home();
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
+  press(r, BTN_HOME);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+
+  r = music_list();
+  press(r, BTN_HOME);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+
+  r = sound_screen();
+  CHECK_EQ_INT(UI_SCR_SOUND, ui_screen(&r->ui));
+  press(r, BTN_HOME);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+  CHECK(!r->slept);
+
+  env_normal(&e);
+  r = brightness(&e);
+  press(r, BTN_NEXT);                                  /* preview High, not saved */
+  press(r, BTN_HOME);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+  CHECK(!r->saved);
+  CHECK_EQ_INT(BRIGHT_MEDIUM, r->last_set_brightness);  /* preview undone */
+}
+
+TEST(ui_home_long_btn2_stops_a_song)
+{
+  Rig *r = music_list();
+  press(r, BTN_OK);
+  CHECK_EQ_INT(UI_SCR_PLAYING, ui_screen(&r->ui));
+  press(r, BTN_HOME);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+  CHECK(!mp_is_playing(&r->mp));
+  CHECK(!(r->frog.outfit & FROG_HEADPHONES));
+}
+
+TEST(ui_long_btn2_on_home_says_goodnight_and_sleeps)
+{
+  Rig *r = home();
+  press(r, BTN_HOME);
+  CHECK_EQ_INT(UI_SCR_GOODNIGHT, ui_screen(&r->ui));
+  CHECK_EQ_INT(FROG_ACT_GOODNIGHT, r->frog.action);
+  press(r, BTN_HOME);                                  /* a second one does not cancel */
+  CHECK_EQ_INT(UI_SCR_GOODNIGHT, ui_screen(&r->ui));
+  step(r, 6000U);
+  CHECK(r->slept);
+}
+
+TEST(ui_long_btn2_is_not_a_minute_on_the_clock_fix_screen)
+{
+  Rig *r = home();
+  press(r, BTN_SECRET);
+  CHECK_EQ_INT(UI_SCR_CLOCK_FIX, ui_screen(&r->ui));
+  press(r, BTN_HOME);
+  CHECK_EQ_INT(UI_SCR_CLOCK_FIX, ui_screen(&r->ui));
+  CHECK_EQ_INT(0, r->clock_adjust);
+}

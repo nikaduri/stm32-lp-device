@@ -176,13 +176,14 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
   switch (s->screen)
   {
     case UI_SCR_SHOW:
-      if (ev == BTN_BACK) { show_skip(u->show); }
+      if ((ev == BTN_BACK) || (ev == BTN_HOME)) { show_skip(u->show); }   /* ends on home */
       return;
     case UI_SCR_EMPTY_ICON:
     case UI_SCR_PLEASE_CHARGE:
       return;
     case UI_SCR_CLOCK_FIX:
       if (ev == BTN_SECRET) { go(u, env->clock_trusted ? UI_SCR_HOME : UI_SCR_CLOCK_ERROR, now_ms); }
+      else if (ev == BTN_HOME) { s->fix_press_ms = now_ms; }   /* a slow -1 press: not a minute */
       else
       {
         int8_t d = (ev == BTN_OK) ? -1 : 1;
@@ -192,6 +193,7 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
       }
       return;
     case UI_SCR_GOODNIGHT:
+      if (ev == BTN_HOME) { return; }   /* asked for it: keep going to sleep */
       if (ev != BTN_SECRET)
       {
         go(u, UI_SCR_HOME, now_ms);
@@ -209,6 +211,31 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
     s->fix_total = 0;
     s->fix_press_ms = now_ms;
     go(u, UI_SCR_CLOCK_FIX, now_ms);
+    return;
+  }
+
+  if (ev == BTN_HOME)
+  {
+    switch (s->screen)
+    {
+      case UI_SCR_HOME:
+      case UI_SCR_CLOCK_ERROR:
+        go(u, UI_SCR_GOODNIGHT, now_ms);          /* yawn, fade, Shutdown */
+        break;
+      case UI_SCR_PLAYING:
+        mp_stop(u->music);
+        s->bowing = false;
+        frog_set_outfit(u->frog, (uint8_t)(u->frog->outfit & ~FROG_HEADPHONES));
+        go(u, UI_SCR_HOME, now_ms);
+        break;
+      case UI_SCR_BRIGHTNESS:
+        if (!env->brightness_locked) { set_preview(s, s->bright_orig); }   /* unsaved: undo */
+        go(u, UI_SCR_HOME, now_ms);
+        break;
+      default:                                     /* menu, lists, notices, charging */
+        go(u, UI_SCR_HOME, now_ms);
+        break;
+    }
     return;
   }
 
