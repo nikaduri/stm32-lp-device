@@ -9,6 +9,7 @@
 #   make minimal    build/minimal/bringup_minimal.hex: test/minimal.c life sign only
 #   make app        build/app/frog.hex: the application firmware (app/ + drivers)
 #   make flash-app  program build/app/frog.hex
+#   make settime    set the RTC to NTP time (Georgia, UTC+4) over SWD: tools/settime.py
 #   make test       build and run the host unit tests (needs a host gcc)
 #                   make test FILTER=datetime runs only tests whose name matches
 #   make clean
@@ -79,6 +80,10 @@ app:
 flash-app: app
 	STM32_Programmer_CLI -c port=SWD mode=UR -w build/app/frog.hex -v -rst
 
+PYTHON ?= python
+settime:
+	$(PYTHON) tools/settime.py --map build/app/frog.map
+
 # ---------------------------------------------------------------- host tests
 # Pure logic only: app/*.c (never app/hw/, never src/). Each workstream adds
 # test/host/test_<module>.c; fakes for the ports go in test/host/fake_*.c.
@@ -96,4 +101,4 @@ clean:
 
 -include $(OBJS:.o=.d)
 
-.PHONY: all flash clean bottom sleep standby minimal app flash-app test
+.PHONY: all flash clean bottom sleep standby minimal app flash-app settime test

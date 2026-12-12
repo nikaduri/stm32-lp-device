@@ -71,8 +71,10 @@ int RV3028_SetTime(const RV3028_Time *t)
 
 int RV3028_ClearStatus(uint8_t flags)
 {
-  /* Flags are cleared by writing 0; EEbusy is read-only. */
-  return RV3028_UpdateBits(RV3028_REG_STATUS, (uint8_t)(flags & 0x7FU), 0x00U);
+  /* Flags clear on a written 0 and ignore a written 1 (EEbusy is read-only),
+   * so one plain write clears exactly these. A read-modify-write could
+   * wipe a flag that gets set between the read and the write. */
+  return RV3028_WriteReg(RV3028_REG_STATUS, (uint8_t)~(flags & 0x7FU));
 }
 
 static int rv3028_wait_ee_idle(void)

@@ -8,6 +8,7 @@ make test               # host unit tests (any gcc on the PC)
 make test FILTER=clock  # only tests whose name contains "clock"
 make app                # build/app/frog.hex for the board
 make flash-app
+make settime             # RTC := NTP time in Georgia (UTC+4), over SWD
 ```
 
 ## Rules
@@ -51,6 +52,24 @@ make flash-app
 * The Ui drives the frog (`frog_update`) and the show (`show_update`) itself, sends panel
   contrast for fades through `UiOutput.set_contrast`, and reports the New Year song pick in
   `UiOutput.xmas_song_set` so the app can store it.
+
+## Clock and calendar notes
+
+* The RV-3028 keeps Georgian local time. `make settime` resets the board over SWD (so it is awake),
+  then writes a `SetTimeMailbox` at `g_settime_mailbox` (`.noinit`, start of RAM, address read from
+  the .map). The awake firmware applies it with `clock_set()` and clears the magic; the tool checks that.
+  `python tools/settime.py --dry-run` shows the time and words without a probe.
+* The date alarm has no month, so the birthday alarm also fires on the 24th of every month;
+  `clock_wake_cause()` returns `CLOCK_WAKE_FALSE_ALARM` for those and the app sleeps again.
+* Less than `CFG_EVENT_NEAR_S` before an event, `clock_arm_for_sleep()` uses the 1 Hz countdown
+  instead of the alarm, so arming can never race the alarm minute.
+* If the device is awake at midnight, `clock_event_began()` reports the start once after the
+  refresh that crossed it: the main loop must start the show then. If nobody took it, the next
+  `clock_arm_for_sleep()` wakes the device again within a second as an RTC event wake.
+* Untrusted clock (PORF, bad fields, year outside 2026..2099): no alarm is armed. Dec 1..23 2026
+  is trusted although Tato is 21; `clock_age()` returns false then and no show can be due.
+* Tests: `make test FILTER=clock_sim` runs the 2026..2099 sleep/wake simulations on the
+  simulated RV-3028 in `test/host/fake_rtc.c`.
 
 ## How one wake-up runs (`hw/app_main.c`)
 

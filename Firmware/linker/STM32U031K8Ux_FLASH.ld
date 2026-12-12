@@ -133,6 +133,16 @@ SECTIONS
   /* Used by the startup to initialize data */
   _sidata = LOADADDR(.data);
 
+  /* Not cleared at boot, at a fixed address (start of RAM): the settime
+   * mailbox that tools/settime.py writes over SWD (app/hw/hw_rtc.c). */
+  .noinit (NOLOAD) :
+  {
+    . = ALIGN(4);
+    KEEP(*(.noinit))
+    KEEP(*(.noinit*))
+    . = ALIGN(4);
+  } >RAM
+
   /* Initialized data sections into "RAM" Ram type memory */
   .data :
   {
