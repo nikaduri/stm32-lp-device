@@ -10,9 +10,22 @@
  *
  * Wake-up plan kept by this module:
  *   - normal: the date alarm is armed for the next event (cal_next_event).
+ *   - going to sleep less than CFG_EVENT_NEAR_S before an event start: the
+ *     1 Hz countdown wakes us just after the start instead (it cannot race
+ *     the alarm minute), and the date alarm is armed for the event after.
  *   - battery empty: additionally a 1 Hz countdown of CFG_EMPTY_POLL_S so
  *     the device can notice USB (USB cannot wake the MCU itself).
  *   - clock not trusted: no alarm at all (never celebrate on a wrong day).
+ *
+ * Every event start must reach the app exactly once, by one of:
+ *   - clock_wake_cause() == CLOCK_WAKE_EVENT after an RTC wake, or
+ *   - clock_event_began() while awake, when a refresh crosses 00:00 of an
+ *     event day (the device was already awake at midnight).
+ *
+ * "Trusted" means: the RTC answers, PORF is clear, every field is valid and
+ * the year is CFG_MIN_VALID_YEAR..CFG_MAX_VALID_YEAR. An age below
+ * CFG_MIN_AGE only happens before Dec 24 2026, which is a real date, so it
+ * does not make the clock untrusted; clock_age() returns false then.
  */
 #ifndef APP_CLOCK_H
 #define APP_CLOCK_H
@@ -51,7 +64,7 @@ typedef enum
   CLOCK_ERR_BUS,          /* RTC does not answer */
   CLOCK_ERR_POWER_LOST,   /* PORF set: time is meaningless until set again */
   CLOCK_ERR_INVALID,      /* a field out of range */
-  CLOCK_ERR_NOT_SANE,     /* year < CFG_MIN_VALID_YEAR or age < CFG_MIN_AGE */
+  CLOCK_ERR_NOT_SANE,     /* year outside CFG_MIN_VALID_YEAR..CFG_MAX_VALID_YEAR */
 } ClockStatus;
 
 typedef enum
@@ -65,8 +78,12 @@ typedef enum
 typedef struct
 {
   const RtcPort *rtc;
-  DateTime       now;     /* last good read */
+  DateTime       now;     /* last valid read (may be untrusted: see status) */
   ClockStatus    status;
+  /* private */
+  DateTime       prev;    /* last trusted read, for clock_event_began */
+  bool           have_prev;
+  EventKind      began;   /* pending clock_event_began report */
 } Clock;
 
 void        clock_init(Clock *c, const RtcPort *rtc);
@@ -78,20 +95,35 @@ ClockStatus clock_status(const Clock *c);
 bool        clock_is_trusted(const Clock *c);           /* status == CLOCK_OK */
 const DateTime *clock_now(const Clock *c);
 
-/* Why the RTC woke us (reads and clears AF/TF). Call after clock_refresh. */
+/* Why the RTC woke us (reads and clears AF/TF). Call after clock_refresh.
+ * EVENT only when trusted and within CFG_EVENT_WAKE_GRACE_S of an event
+ * start; POLL for the countdown otherwise; FALSE_ALARM for the monthly
+ * alarm, an untrusted clock, or no flag at all; NONE when the RTC does not
+ * answer. */
 ClockWake   clock_wake_cause(Clock *c, EventKind *event);
+
+/* True once when a clock_refresh() while awake crossed 00:00 of an event
+ * day (the previous trusted read was before it). Reports it and clears it. */
+bool        clock_event_began(Clock *c, EventKind *kind);
 
 /* Today's event, EVENT_NONE when not trusted. */
 EventKind   clock_today_event(const Clock *c);
 bool        clock_age(const Clock *c, uint8_t *age);
 
-/* Sets the time (validated, must be sane), clears PORF, re-arms. */
+/* Sets the time (validated, must be sane), clears PORF and AF, re-arms the
+ * date alarm. Rejected input returns its error and changes nothing. */
 ClockStatus clock_set(Clock *c, const DateTime *t);
-/* Hidden clock fix screen: +/- whole minutes, keeps seconds. */
+/* Hidden clock fix screen: +/- whole minutes, keeps seconds (the write
+ * restarts the RTC's sub-second divider, so a press can lose < 1 s). */
 ClockStatus clock_adjust_minutes(Clock *c, int16_t minutes);
 
-/* Call right before Shutdown. Arms the next-event alarm when trusted (or
- * disables it when not), and the poll countdown when `battery_empty`. */
+/* Call right before Shutdown (it reads the clock again first). Clears AF/TF
+ * so INT is released, arms the next-event alarm when trusted (or disables
+ * it when not), and the poll countdown when `battery_empty` (or stops it).
+ * If an event began since the app last called clock_event_began() (midnight
+ * passed on the way to sleep), it also starts a 1 s countdown, so the event
+ * comes back at once as an RTC wake with CLOCK_WAKE_EVENT.
+ * Returns 0, or <0 when an RTC call failed. */
 int         clock_arm_for_sleep(Clock *c, bool battery_empty);
 
 #endif /* APP_CLOCK_H */
