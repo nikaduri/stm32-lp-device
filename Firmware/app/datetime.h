@@ -46,6 +46,7 @@ bool     dt_add_seconds(DateTime *t, int32_t delta);
 
 /* BCD helpers for the RV-3028 registers. */
 uint8_t  dt_bcd_to_bin(uint8_t bcd);
-uint8_t  dt_bin_to_bcd(uint8_t bin);   /* bin 0..99 */
+uint8_t  dt_bin_to_bcd(uint8_t bin);   /* bin 0..99; anything above -> 0 */
+bool     dt_bcd_is_valid(uint8_t bcd); /* both nibbles 0..9 */
 
 #endif /* APP_DATETIME_H */
