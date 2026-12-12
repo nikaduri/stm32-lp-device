@@ -15,7 +15,10 @@
  *   - BATT_EMPTY and no USB: shut down at once (after the "please charge"
  *     animation the UI plays), busy or not.
  * pp_update() returns each non-PP_STAY action ONCE per idle stretch (an
- * edge, not a level); pp_activity() starts a new stretch.
+ * edge, not a level); pp_activity() starts a new stretch. Plugging or
+ * unplugging USB starts one too (someone is handling the frog, and an
+ * unplug off the charging screen must still be followed by a goodnight).
+ * If the UI could not take an action, pp_refused() lets it come again.
  */
 #ifndef APP_POWER_POLICY_H
 #define APP_POWER_POLICY_H
@@ -38,11 +41,14 @@ typedef struct
   bool     charge_screen_sent;
   bool     goodnight_sent;
   bool     empty_sent;
+  bool     usb_known;          /* usb holds the last state seen */
+  bool     usb;
 } PowerPolicy;
 
 void        pp_init(PowerPolicy *p, uint32_t now_ms);
 void        pp_activity(PowerPolicy *p, uint32_t now_ms);   /* any press */
 uint32_t    pp_timeout_ms(BattState s);
 PowerAction pp_update(PowerPolicy *p, uint32_t now_ms, BattState s, bool busy);
+void        pp_refused(PowerPolicy *p, PowerAction a);       /* UI did not act on it */
 
 #endif /* APP_POWER_POLICY_H */

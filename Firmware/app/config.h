@@ -35,6 +35,20 @@
 #define CFG_FRAME_MS            33U     /* ~30 fps */
 #define CFG_IDLE_SLEEP_MS       30000U  /* no press -> goodnight -> Shutdown */
 #define CFG_IDLE_SLEEP_LOW_MS   10000U  /* same, below CFG_BATT_LOW_PCT */
+
+/* Buzzer loudness per Settings.volume: PWM high time = period >> shift
+ * (1 = 50 %, the old fixed level). A magnetic buzzer gets quieter as the
+ * pulse gets shorter. */
+#define CFG_VOL_SHIFT_LOW       5U      /* ~3 % */
+#define CFG_VOL_SHIFT_MEDIUM    3U      /* 12.5 %, the default */
+#define CFG_VOL_SHIFT_HIGH      1U      /* 50 % */
+
+/* UART log on CON5 (PA10, 115200 8N1) while awake: boot, buttons, screens,
+ * power decisions and the RTC time once a second. Production build:
+ * make app LOG=0 (or set this to 0). */
+#ifndef CFG_UART_LOG
+#define CFG_UART_LOG            1
+#endif
 #define CFG_CHARGE_SCREEN_MS    30000U  /* on USB: idle -> dim charging screen */
 #define CFG_EMPTY_POLL_S        60U     /* at 0%: RTC wakes us to look for USB */
 

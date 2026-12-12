@@ -18,6 +18,13 @@ void pp_activity(PowerPolicy *p, uint32_t now_ms)
   p->empty_sent         = false;
 }
 
+void pp_refused(PowerPolicy *p, PowerAction a)
+{
+  if (a == PP_CHARGE_SCREEN) { p->charge_screen_sent = false; }
+  if (a == PP_GOODNIGHT)     { p->goodnight_sent = false; }
+  if (a == PP_EMPTY_SHUTDOWN) { p->empty_sent = false; }
+}
+
 uint32_t pp_timeout_ms(BattState s)
 {
   return (s == BATT_LOW) ? CFG_IDLE_SLEEP_LOW_MS : CFG_IDLE_SLEEP_MS;
@@ -26,6 +33,11 @@ uint32_t pp_timeout_ms(BattState s)
 PowerAction pp_update(PowerPolicy *p, uint32_t now_ms, BattState s, bool busy)
 {
   uint32_t idle;
+  bool usb = (s == BATT_CHARGING) || (s == BATT_FULL);
+
+  if (p->usb_known && (usb != p->usb)) { pp_activity(p, now_ms); }
+  p->usb_known = true;
+  p->usb = usb;
 
   if (s == BATT_EMPTY)
   {
@@ -45,7 +57,7 @@ PowerAction pp_update(PowerPolicy *p, uint32_t now_ms, BattState s, bool busy)
   }
   idle = (uint32_t)(now_ms - p->last_activity_ms);
 
-  if ((s == BATT_CHARGING) || (s == BATT_FULL))
+  if (usb)
   {
     if (p->charge_screen_sent || (idle < CFG_CHARGE_SCREEN_MS)) { return PP_STAY; }
     p->charge_screen_sent = true;

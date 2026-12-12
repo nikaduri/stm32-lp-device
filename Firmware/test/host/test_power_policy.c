@@ -96,8 +96,35 @@ TEST(pp_unplugged_after_charge_screen_goes_to_sleep)
   PowerPolicy p; uint32_t when = 0;
   pp_init(&p, 0);
   CHECK_EQ_INT(PP_CHARGE_SCREEN, run(&p, 0, 40000, BATT_CHARGING, false, 0, 0));
-  CHECK_EQ_INT(PP_GOODNIGHT, run(&p, 40000, 41000, BATT_NORMAL, false, &when, 0));
-  CHECK(when == 40000);
+  /* Bug seen on the board: the goodnight came in the unplug frame, while the
+   * UI still showed the charging screen, so the UI dropped it and the frog
+   * never slept. Now the unplug starts a fresh idle stretch. */
+  CHECK_EQ_INT(PP_STAY, run(&p, 40000, 69990, BATT_NORMAL, false, 0, 0));
+  CHECK_EQ_INT(PP_GOODNIGHT, run(&p, 69990, 75000, BATT_NORMAL, false, &when, 0));
+  CHECK(when >= 70000 && when < 70100);
+}
+
+TEST(pp_plugging_in_restarts_the_idle_time)
+{
+  PowerPolicy p; uint32_t when = 0;
+  pp_init(&p, 0);
+  CHECK_EQ_INT(PP_STAY, run(&p, 0, 20000, BATT_NORMAL, false, 0, 0));
+  CHECK_EQ_INT(PP_STAY, run(&p, 20000, 49990, BATT_CHARGING, false, 0, 0));
+  CHECK_EQ_INT(PP_CHARGE_SCREEN, run(&p, 49990, 60000, BATT_CHARGING, false, &when, 0));
+  CHECK(when >= 50000 && when < 50100);
+  /* charging -> full is still USB: nothing restarts */
+  CHECK_EQ_INT(PP_STAY, run(&p, 60000, 90000, BATT_FULL, false, 0, 0));
+}
+
+TEST(pp_refused_action_comes_again)
+{
+  PowerPolicy p; int n = 0;
+  pp_init(&p, 0);
+  CHECK_EQ_INT(PP_GOODNIGHT, pp_update(&p, 30000, BATT_NORMAL, false));
+  pp_refused(&p, PP_GOODNIGHT);
+  CHECK_EQ_INT(PP_GOODNIGHT, pp_update(&p, 30033, BATT_NORMAL, false));
+  (void)run(&p, 30066, 60000, BATT_NORMAL, false, 0, &n);
+  CHECK_EQ_INT(0, n);                          /* taken: once only */
 }
 
 TEST(pp_empty_shuts_down_at_once_even_busy)

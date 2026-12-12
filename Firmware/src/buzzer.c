@@ -10,6 +10,15 @@
 #define TIM2_TICK_HZ 1000000UL
 
 static volatile uint32_t s_burst_left;   /* PWM periods left in a burst */
+static uint8_t s_duty_shift = 1U;        /* 50 % */
+
+void buzzer_set_duty_shift(uint8_t shift)
+{
+  uint32_t ccr;
+  s_duty_shift = (shift < 1U) ? 1U : ((shift > 7U) ? 7U : shift);
+  ccr = (TIM2->ARR + 1UL) >> s_duty_shift;
+  TIM2->CCR4 = (ccr == 0U) ? 1U : ccr;     /* a tone already playing follows */
+}
 
 void buzzer_init(void)
 {
@@ -39,7 +48,7 @@ void buzzer_on(uint32_t freq_hz)
   uint32_t arr = TIM2_TICK_HZ / freq_hz;
   if (arr < 2U) { arr = 2U; }
   TIM2->ARR  = arr - 1U;
-  TIM2->CCR4 = arr / 2U;
+  TIM2->CCR4 = ((arr >> s_duty_shift) == 0U) ? 1U : (arr >> s_duty_shift);
   TIM2->EGR  = TIM_EGR_UG;
   TIM2->CR1 |= TIM_CR1_CEN;
   gpio_mode(BUZZER_PORT, BUZZER_PIN, GPIO_AF);

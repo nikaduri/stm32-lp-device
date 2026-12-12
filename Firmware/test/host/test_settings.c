@@ -170,3 +170,46 @@ TEST(settings_ram_failure_does_not_block_eeprom)
   (void)settings_load(&r, &f.port);
   CHECK_EQ_INT(BRIGHT_LOW, r.brightness);
 }
+
+/* ------------------------------------------------------------ sound */
+TEST(settings_sound_defaults_and_roundtrip)
+{
+  FakeNv f; Settings s, r;
+  fake_nv_init(&f);
+  (void)settings_load(&s, &f.port);
+  CHECK_EQ_INT(VOL_MEDIUM, s.volume);
+  for (int v = 0; v < (int)VOL_COUNT; v++)
+  {
+    s.volume = (Volume)v;
+    s.click_sound = (v == 1);
+    CHECK_EQ_INT(0, settings_save(&s, &f.port));
+    CHECK(settings_load(&r, &f.port));
+    CHECK_EQ_INT(v, r.volume);
+    CHECK_EQ_INT(v == 1, r.click_sound);
+  }
+}
+
+TEST(settings_block_from_before_the_volume_reads_as_medium)
+{
+  /* Boards that saved settings before the volume existed: flags = click only. */
+  FakeNv f; Settings s;
+  fake_nv_init(&f);
+  f.ee[0] = SETTINGS_VERSION; f.ee[1] = BRIGHT_HIGH; f.ee[2] = SETTINGS_FLAG_CLICK;
+  f.ee[3] = settings_crc8(f.ee, 3U);
+  CHECK(settings_load(&s, &f.port));
+  CHECK_EQ_INT(BRIGHT_HIGH, s.brightness);
+  CHECK_EQ_INT(VOL_MEDIUM, s.volume);
+  CHECK(s.click_sound);
+}
+
+TEST(settings_bad_volume_bits_are_invalid)
+{
+  FakeNv f; Settings s;
+  fake_nv_init(&f);
+  f.ee[0] = SETTINGS_VERSION; f.ee[1] = BRIGHT_LOW; f.ee[2] = 0x06U;   /* volume code 3 */
+  f.ee[3] = settings_crc8(f.ee, 3U);
+  CHECK(!settings_load(&s, &f.port));
+  f.ee[2] = 0x08U;                                                    /* unknown flag */
+  f.ee[3] = settings_crc8(f.ee, 3U);
+  CHECK(!settings_load(&s, &f.port));
+}

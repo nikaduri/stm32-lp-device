@@ -16,6 +16,8 @@
 #include "power.h"
 #include "buzzer.h"
 #include "adc.h"
+#include "log.h"
+#include "../config.h"
 
 
 static void wait_ms(uint32_t ms)
@@ -31,6 +33,9 @@ HwWake hw_boot(void)
   w = power_wake_reason(0);
   board_gpio_init();
   buzzer_init();
+#if CFG_UART_LOG
+  log_init();
+#endif
 
   /* Sleep mode between frames: stop the flash clock while the core waits
    * (it restarts by itself on the next fetch). SRAM stays clocked for DMA. */

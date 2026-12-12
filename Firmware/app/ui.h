@@ -56,6 +56,7 @@ typedef enum
   UI_SCR_CLOCK_FIX,
   UI_SCR_GOODNIGHT,
   UI_SCR_SHOW,
+  UI_SCR_SOUND,          /* volume and interaction sounds */
   UI_SCR_COUNT,
 } UiScreen;
 
@@ -66,6 +67,7 @@ typedef enum
   UI_MENU_MUSIC,
   UI_MENU_BRIGHTNESS,
   UI_MENU_HOME,
+  UI_MENU_SOUND,         /* shown after Brightness */
 } UiMenuItem;
 
 /* Read-only snapshot the app passes in every frame. */
@@ -80,6 +82,8 @@ typedef struct
   Brightness brightness;
   bool       brightness_locked;  /* BATT_LOW */
   uint8_t    last_xmas_song;     /* Settings.last_xmas_song, for song_xmas_pick */
+  Volume     volume;             /* Settings.volume */
+  bool       click_sound;        /* Settings.click_sound: press clicks and the giggle */
 } UiEnv;
 
 /* Requests from the Ui to the app, cleared by the app after each frame. */
@@ -97,6 +101,9 @@ typedef struct
   bool       xmas_song_set;      /* a New Year show picked a song: store it in */
   uint8_t    xmas_song;          /*   Settings.last_xmas_song */
   FrogSfx    sfx;                /* the frog wants a sound (giggle on a boop) */
+  bool       sound_set;          /* Sound screen changed a setting: apply and save */
+  Volume     volume;             /*   both values, the unchanged one too */
+  bool       click_sound;
 } UiOutput;
 
 typedef struct
@@ -111,8 +118,9 @@ typedef struct
 void ui_init(Ui *u, Frog *frog, MusicPlayer *music, Show *show,
              UiStart start, const UiEnv *env, uint32_t seed, uint32_t now_ms);
 void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms);
-/* The power policy's decision (PP_CHARGE_SCREEN, PP_GOODNIGHT, ...). */
-void ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms);
+/* The power policy's decision (PP_CHARGE_SCREEN, PP_GOODNIGHT, ...). Returns
+ * false when the UI cannot act on it now (busy); call pp_refused() then. */
+bool ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms);
 /* Midnight of an event day passed while awake (clock_event_began): start
  * today's show from whatever screen is up (a song stops, the goodnight
  * fade is cancelled), except on the empty-battery screens. env->today and

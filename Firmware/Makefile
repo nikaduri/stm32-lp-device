@@ -74,15 +74,20 @@ minimal:
 APP_SRCS := $(filter-out src/main.c src/bringup.c,$(wildcard src/*.c)) \
             $(wildcard app/*.c) $(wildcard app/hw/*.c)
 
+# UART log while awake: on by default; make app LOG=0 for production
+# (its own build folder, so switching never mixes objects).
+LOG ?= 1
+APP_BUILD := $(if $(filter 0,$(LOG)),build/app_nolog,build/app)
+
 app:
-	$(MAKE) TARGET=frog BUILD=build/app SRCS="$(APP_SRCS)"
+	$(MAKE) TARGET=frog BUILD=$(APP_BUILD) SRCS="$(APP_SRCS)" EXTRA_DEFS=-DCFG_UART_LOG=$(LOG)
 
 flash-app: app
-	STM32_Programmer_CLI -c port=SWD mode=UR -w build/app/frog.hex -v -rst
+	STM32_Programmer_CLI -c port=SWD mode=UR -w $(APP_BUILD)/frog.hex -v -rst
 
 PYTHON ?= python
 settime:
-	$(PYTHON) tools/settime.py --map build/app/frog.map
+	$(PYTHON) tools/settime.py --map $(APP_BUILD)/frog.map
 
 # ---------------------------------------------------------------- host tests
 # Pure logic only: app/*.c (never app/hw/, never src/). Each workstream adds

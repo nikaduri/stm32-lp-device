@@ -25,7 +25,10 @@ static void encode_ee(const Settings *s, uint8_t ee[SETTINGS_EE_SIZE])
   if (b >= (uint8_t)BRIGHT_COUNT) { b = (uint8_t)BRIGHT_MEDIUM; }
   ee[0] = SETTINGS_VERSION;
   ee[1] = b;
-  ee[2] = s->click_sound ? SETTINGS_FLAG_CLICK : 0U;
+  uint8_t v = (uint8_t)s->volume;
+  if (v >= (uint8_t)VOL_COUNT) { v = (uint8_t)VOL_MEDIUM; }
+  v = (uint8_t)((v + (uint8_t)VOL_COUNT - (uint8_t)VOL_MEDIUM) % (uint8_t)VOL_COUNT);  /* medium = 0 */
+  ee[2] = (uint8_t)((s->click_sound ? SETTINGS_FLAG_CLICK : 0U) | (uint8_t)(v << SETTINGS_VOL_SHIFT));
   ee[3] = settings_crc8(ee, 3U);
 }
 
@@ -33,9 +36,11 @@ static bool decode_ee(Settings *s, const uint8_t ee[SETTINGS_EE_SIZE])
 {
   if ((ee[0] != SETTINGS_VERSION) || (settings_crc8(ee, 3U) != ee[3])) { return false; }
   if (ee[1] >= (uint8_t)BRIGHT_COUNT)                                   { return false; }
-  if ((ee[2] & (uint8_t)~SETTINGS_FLAG_CLICK) != 0U)                    { return false; }
+  if ((ee[2] & (uint8_t)~(SETTINGS_FLAG_CLICK | SETTINGS_VOL_MASK)) != 0U) { return false; }
+  if (((ee[2] & SETTINGS_VOL_MASK) >> SETTINGS_VOL_SHIFT) >= (uint8_t)VOL_COUNT) { return false; }
   s->brightness  = (Brightness)ee[1];
   s->click_sound = (ee[2] & SETTINGS_FLAG_CLICK) != 0U;
+  s->volume      = (Volume)((((ee[2] & SETTINGS_VOL_MASK) >> SETTINGS_VOL_SHIFT) + (uint8_t)VOL_MEDIUM) % (uint8_t)VOL_COUNT);
   return true;
 }
 
@@ -44,6 +49,7 @@ void settings_defaults(Settings *s)
   memset(s, 0, sizeof(*s));
   s->brightness = BRIGHT_MEDIUM;
   s->click_sound = true;
+  s->volume = VOL_MEDIUM;
   s->battery_saved = 0xFFU;
   s->last_xmas_song = 0xFFU;
 }

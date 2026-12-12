@@ -35,6 +35,9 @@ typedef struct
   bool        xmas_set;
   int         contrast;       /* last contrast sent, -1 = none */
   int         min_contrast;
+  int         sound_sets;
+  Volume      volume;
+  bool        click_sound;
 } Rig;
 
 static Rig s_r;
@@ -50,6 +53,8 @@ static void env_normal(UiEnv *e)
   e->now             = (DateTime){ 2026, 12, 12, 14, 37, 5 };
   e->brightness      = BRIGHT_MEDIUM;
   e->last_xmas_song  = 0U;
+  e->volume          = VOL_MEDIUM;
+  e->click_sound     = true;
 }
 
 static Rig *rig_start(UiStart start, const UiEnv *env)
@@ -80,6 +85,14 @@ static void frame(Rig *r)
     if (r->out.contrast < r->min_contrast) { r->min_contrast = r->out.contrast; }
   }
   r->clock_adjust += r->out.clock_adjust_min;
+  if (r->out.sound_set)
+  {
+    r->sound_sets++;
+    r->volume = r->out.volume;
+    r->click_sound = r->out.click_sound;
+    r->env.volume = r->out.volume;               /* the app stores it, next frame's env has it */
+    r->env.click_sound = r->out.click_sound;
+  }
 }
 
 /* Runs frames for `ms`, stopping early once the Ui asks to sleep. */
@@ -206,6 +219,8 @@ TEST(ui_menu_cycles_and_wraps)
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_MENU_BRIGHTNESS, ui_menu_selected(&r->ui));
   press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_MENU_SOUND, ui_menu_selected(&r->ui));
+  press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_MENU_HOME, ui_menu_selected(&r->ui));
   press(r, BTN_NEXT);
   CHECK_EQ_INT(UI_MENU_MUSIC, ui_menu_selected(&r->ui));
@@ -215,6 +230,7 @@ TEST(ui_menu_cycles_and_wraps)
 TEST(ui_menu_home_card_and_back_return_home)
 {
   Rig *r = home();
+  press(r, BTN_NEXT);
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
@@ -243,7 +259,8 @@ TEST(ui_menu_party_card_only_on_event_days_and_replays_the_show)
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
   press(r, BTN_NEXT);
-  CHECK_EQ_INT(UI_MENU_PARTY, ui_menu_selected(&r->ui));  /* four cards, wraps to Party */
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_MENU_PARTY, ui_menu_selected(&r->ui));  /* five cards, wraps to Party */
   ui_button(&r->ui, BTN_OK, &r->env, r->now);
   CHECK_EQ_INT(UI_SCR_SHOW, ui_screen(&r->ui));
   CHECK_EQ_INT(EVENT_NEW_YEAR, r->show.kind);
@@ -323,6 +340,73 @@ TEST(ui_song_end_bows_and_returns_to_the_list)
 }
 
 /* ------------------------------------------------------------ brightness */
+
+/* ------------------------------------------------------------ sound */
+
+static Rig *sound_screen(void)
+{
+  Rig *r = home();
+  press(r, BTN_NEXT);                                  /* Music */
+  press(r, BTN_NEXT);                                  /* Brightness */
+  press(r, BTN_NEXT);                                  /* Sound */
+  press(r, BTN_OK);
+  return r;
+}
+
+TEST(ui_sound_card_opens_the_sound_screen)
+{
+  Rig *r = home();
+  press(r, BTN_NEXT);
+  press(r, BTN_NEXT);
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(UI_MENU_SOUND, ui_menu_selected(&r->ui));
+  press(r, BTN_OK);
+  CHECK_EQ_INT(UI_SCR_SOUND, ui_screen(&r->ui));
+  CHECK_EQ_INT(0, ui_list_selected(&r->ui));         /* Volume row first */
+}
+
+TEST(ui_sound_volume_cycles_saves_and_plays_a_sample)
+{
+  Rig *r = sound_screen();
+  REQUIRE(ui_screen(&r->ui) == UI_SCR_SOUND);
+  press(r, BTN_OK);
+  CHECK_EQ_INT(1, r->sound_sets);
+  CHECK_EQ_INT(VOL_HIGH, r->volume);
+  CHECK(r->click_sound);                               /* the other setting is kept */
+  CHECK(mp_is_playing(&r->mp));                        /* a giggle to hear the new level */
+  press(r, BTN_OK);
+  CHECK_EQ_INT(VOL_LOW, r->volume);
+  press(r, BTN_OK);
+  CHECK_EQ_INT(VOL_MEDIUM, r->volume);
+  CHECK_EQ_INT(3, r->sound_sets);
+  CHECK_EQ_INT(UI_SCR_SOUND, ui_screen(&r->ui));
+}
+
+TEST(ui_sound_clicks_toggle_and_back)
+{
+  Rig *r = sound_screen();
+  press(r, BTN_NEXT);
+  CHECK_EQ_INT(1, ui_list_selected(&r->ui));
+  press(r, BTN_OK);
+  CHECK_EQ_INT(1, r->sound_sets);
+  CHECK(!r->click_sound);
+  CHECK_EQ_INT(VOL_MEDIUM, r->volume);
+  CHECK(!mp_is_playing(&r->mp));                       /* muting is silent */
+  press(r, BTN_OK);
+  CHECK(r->click_sound);
+  press(r, BTN_NEXT);                                  /* Back row */
+  CHECK_EQ_INT(2, ui_list_selected(&r->ui));
+  press(r, BTN_OK);
+  CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
+  CHECK_EQ_INT(UI_MENU_SOUND, ui_menu_selected(&r->ui));
+  r = sound_screen();
+  press(r, BTN_BACK);                                  /* long BTN1 also leaves */
+  CHECK_EQ_INT(UI_SCR_MENU, ui_screen(&r->ui));
+  CHECK_EQ_INT(0, r->sound_sets);
+  press(r, BTN_OK);
+  press(r, BTN_NEXT); press(r, BTN_NEXT); press(r, BTN_NEXT);
+  CHECK_EQ_INT(0, ui_list_selected(&r->ui));           /* wraps */
+}
 
 static Rig *brightness(UiEnv *e)
 {
@@ -484,6 +568,23 @@ TEST(ui_charge_screen_action_and_unplug)
   r->env.battery_state = BATT_NORMAL;                 /* unplugged */
   step(r, 300U);
   CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+}
+
+TEST(ui_says_when_it_cannot_take_a_power_action)
+{
+  Rig *r = home();
+  r->env.battery_state = BATT_CHARGING;
+  CHECK(ui_power_action(&r->ui, PP_CHARGE_SCREEN, r->now));
+  step(r, 300U);
+  /* the unplug frame: still on the charging screen, so the goodnight must be
+   * offered again (pp_refused), not lost */
+  r->env.battery_state = BATT_NORMAL;
+  CHECK(!ui_power_action(&r->ui, PP_GOODNIGHT, r->now));
+  step(r, 300U);
+  CHECK_EQ_INT(UI_SCR_HOME, ui_screen(&r->ui));
+  CHECK(ui_power_action(&r->ui, PP_GOODNIGHT, r->now));
+  CHECK_EQ_INT(UI_SCR_GOODNIGHT, ui_screen(&r->ui));
+  CHECK(ui_power_action(&r->ui, PP_GOODNIGHT, r->now));   /* already there */
 }
 
 /* ------------------------------------------------------------ clock */
@@ -653,6 +754,9 @@ TEST(ui_frames_hints_follow_btn1_side)
   render(r, "menu_brightness");
   press(r, BTN_NEXT);
   step(r, 400U);
+  render(r, "menu_sound");
+  press(r, BTN_NEXT);
+  step(r, 400U);
   render(r, "menu_home");
 }
 
@@ -698,6 +802,14 @@ TEST(ui_frames_every_screen)
   r = brightness(&e);
   step(r, 400U);
   CHECK(render(r, "brightness_locked") > 100);
+
+  /* sound */
+  r = sound_screen();
+  step(r, 400U);
+  CHECK(render(r, "sound") > 100);
+  press(r, BTN_NEXT);
+  step(r, 400U);
+  render(r, "sound_clicks");
 
   /* battery screens */
   env_normal(&e);

@@ -16,7 +16,8 @@
 /* ------------------------------------------------------------ state */
 
 #define NO_SCREEN   UI_SCR_COUNT    /* "black": the wake-up fade starts from it */
-#define MENU_MAX    4U
+#define MENU_MAX    5U
+#define SOUND_ROWS  3U              /* Volume, Clicks, Back */
 #define SB_H        CFG_STATUSBAR_H
 #define HINT_Y      57
 #define LIST_ROWS   2U              /* visible music list rows (blue part) */
@@ -43,6 +44,9 @@ typedef struct
   bool     pending_save;
   bool     pending_set_bright;
   bool     pending_xmas;
+  bool     pending_sound;
+  uint8_t  snd_volume;
+  bool     snd_click;
   bool     song_was_playing;
   int16_t  fix_total;         /* clock fix: minutes moved so far */
   uint32_t start_ms;          /* ui_init: the wake-up fade */
@@ -91,6 +95,7 @@ static void open_menu(Ui *u, const UiEnv *env, UiMenuItem select, uint32_t now)
   if (env->today != EVENT_NONE) { s->menu_items[s->menu_count++] = UI_MENU_PARTY; }
   s->menu_items[s->menu_count++] = UI_MENU_MUSIC;
   s->menu_items[s->menu_count++] = UI_MENU_BRIGHTNESS;
+  s->menu_items[s->menu_count++] = UI_MENU_SOUND;
   s->menu_items[s->menu_count++] = UI_MENU_HOME;
   s->menu_sel = 0U;
   for (uint8_t i = 0; i < s->menu_count; i++) { if (s->menu_items[i] == (uint8_t)select) { s->menu_sel = i; } }
@@ -232,6 +237,12 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
             s->bright_sel = (uint8_t)env->brightness;
             go(u, UI_SCR_BRIGHTNESS, now_ms);
             break;
+          case UI_MENU_SOUND:
+            s->snd_volume = (uint8_t)env->volume;
+            s->snd_click = env->click_sound;
+            s->list_sel = 0U; s->list_prev = 0U;
+            go(u, UI_SCR_SOUND, now_ms);
+            break;
           default:                 go(u, UI_SCR_HOME, now_ms); break;
         }
       }
@@ -246,6 +257,27 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
       }
       else if ((ev == BTN_BACK) || (s->list_sel == list_rows() - 1U)) { open_menu(u, env, UI_MENU_MUSIC, now_ms); }
       else { play_song(u, s->list_sel, now_ms); }
+      break;
+
+    case UI_SCR_SOUND:
+      if (ev == BTN_NEXT)
+      {
+        s->list_prev = s->list_sel;
+        s->list_sel = (uint8_t)((s->list_sel + 1U) % SOUND_ROWS);
+        s->anim_ms = now_ms;
+      }
+      else if ((ev == BTN_BACK) || (s->list_sel == SOUND_ROWS - 1U)) { open_menu(u, env, UI_MENU_SOUND, now_ms); }
+      else if (s->list_sel == 0U)
+      {
+        s->snd_volume = (uint8_t)((s->snd_volume + 1U) % (uint8_t)VOL_COUNT);
+        s->pending_sound = true;
+        mp_giggle(u->music, now_ms);      /* hear the new level (the app sets it this frame) */
+      }
+      else
+      {
+        s->snd_click = !s->snd_click;
+        s->pending_sound = true;
+      }
       break;
 
     case UI_SCR_PLAYING:
@@ -283,7 +315,7 @@ void ui_button(Ui *u, ButtonEvent ev, const UiEnv *env, uint32_t now_ms)
   }
 }
 
-void ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
+bool ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
 {
   UiState *s = st(u);
   uint8_t scr = s->screen;
@@ -292,7 +324,7 @@ void ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
 
   if (power_action == (uint8_t)PP_EMPTY_SHUTDOWN)
   {
-    if (ending) { return; }
+    if (ending) { return true; }          /* already on its way down */
     if ((scr == UI_SCR_SHOW) && show_running(u->show)) { show_skip(u->show); }
     mp_stop(u->music);
     s->bowing = false;
@@ -300,14 +332,17 @@ void ui_power_action(Ui *u, uint8_t power_action, uint32_t now_ms)
   }
   else if (power_action == (uint8_t)PP_GOODNIGHT)
   {
-    if (busy || ending || (scr == UI_SCR_GOODNIGHT) || (scr == UI_SCR_CHARGING)) { return; }
+    if (scr == UI_SCR_GOODNIGHT) { return true; }
+    if (busy || ending || (scr == UI_SCR_CHARGING)) { return false; }
     go(u, UI_SCR_GOODNIGHT, now_ms);
   }
   else if (power_action == (uint8_t)PP_CHARGE_SCREEN)
   {
-    if (busy || ending || (scr == UI_SCR_CHARGING)) { return; }
+    if (scr == UI_SCR_CHARGING) { return true; }
+    if (busy || ending) { return false; }
     go(u, UI_SCR_CHARGING, now_ms);
   }
+  return true;
 }
 
 void ui_event_began(Ui *u, const UiEnv *env, uint32_t now_ms)
@@ -432,6 +467,8 @@ void ui_update(Ui *u, const UiEnv *env, UiOutput *out, uint32_t now_ms)
   if (s->pending_set_bright) { out->set_brightness = true; out->brightness = (Brightness)s->pending_bright; }
   if (s->pending_save)       { out->save_settings = true; out->brightness = (Brightness)s->pending_bright; }
   if (s->pending_xmas)       { out->xmas_song_set = true; out->xmas_song = s->xmas_song; }
+  if (s->pending_sound)      { out->sound_set = true; out->volume = (Volume)s->snd_volume; out->click_sound = s->snd_click; }
+  s->pending_sound = false;
   out->clock_adjust_min = s->pending_adjust;
   s->pending_set_bright = false;
   s->pending_save = false;
@@ -533,6 +570,21 @@ static void icon_sun(Canvas *c, int16_t cx, int16_t cy, uint8_t r, GfxColor col)
   {
     gfx_line(c, (int16_t)(cx + dir[i][0] * a / 10), (int16_t)(cy + dir[i][1] * a / 10),
              (int16_t)(cx + dir[i][0] * b / 10), (int16_t)(cy + dir[i][1] * b / 10), col);
+  }
+}
+
+/* Speaker with `waves` arcs (0..2), about 18 x 13 px around cx, cy. */
+static void icon_speaker(Canvas *c, int16_t cx, int16_t cy, uint8_t waves, GfxColor col)
+{
+  int16_t x = (int16_t)(cx - 8);
+  gfx_fill_rect(c, x, (int16_t)(cy - 2), 3, 5, col);
+  for (int16_t i = 0; i < 4; i++) { gfx_vline(c, (int16_t)(x + 3 + i), (int16_t)(cy - 2 - i), (int16_t)(5 + 2 * i), col); }
+  for (uint8_t w = 0; w < waves; w++)
+  {
+    int16_t ax = (int16_t)(cx + 1 + w * 4), r = (int16_t)(2 + w * 2);
+    gfx_vline(c, (int16_t)(ax + 1), (int16_t)(cy - r + 1), (int16_t)(2 * r - 1), col);
+    gfx_pixel(c, ax, (int16_t)(cy - r), col);
+    gfx_pixel(c, ax, (int16_t)(cy + r), col);
   }
 }
 
@@ -696,6 +748,7 @@ static const char *menu_name(uint8_t item)
     case UI_MENU_PARTY:      return "Party again";
     case UI_MENU_MUSIC:      return "Music";
     case UI_MENU_BRIGHTNESS: return "Brightness";
+    case UI_MENU_SOUND:      return "Sound";
     default:                 return "Home";
   }
 }
@@ -709,6 +762,7 @@ static void draw_menu_icon(Canvas *c, uint8_t item, int16_t cx, int16_t cy, GfxC
       break;
     case UI_MENU_MUSIC:      icon_notes(c, cx, cy, col); break;
     case UI_MENU_BRIGHTNESS: icon_sun(c, cx, cy, 4, col); break;
+    case UI_MENU_SOUND:      icon_speaker(c, cx, cy, 2U, col); break;
     default:                 icon_frog_face(c, cx, (int16_t)(cy + 1), col); break;
   }
 }
@@ -842,6 +896,47 @@ static void draw_brightness(const UiState *s, const UiEnv *env, Canvas *c)
   draw_hints(c, "next", "save");
 }
 
+static void draw_sound(const UiState *s, Canvas *c, uint32_t now)
+{
+  static const char *const vol_names[VOL_COUNT] = { "Low", "Medium", "High" };
+  const int16_t top = 20, pitch = 17;
+  int16_t first = (s->list_sel == 0U) ? 0 : (int16_t)(s->list_sel - 1U);
+  int16_t first_prev = (s->list_prev == 0U) ? 0 : (int16_t)(s->list_prev - 1U);
+  int16_t y_new = (int16_t)(top + ((int16_t)s->list_sel - first) * pitch);
+  int16_t y_old = (int16_t)(top + ((int16_t)s->list_prev - first) * pitch);
+  uint16_t e = gfx_ease(now - s->anim_ms, CFG_UI_SLIDE_MS);
+  if ((first_prev != first) || (y_old < top) || (y_old > top + pitch)) { y_old = y_new; }
+  gfx_fill_round_rect(c, 2, (int16_t)(y_old + (((y_new - y_old) * (int16_t)e) >> 8)), 124, 15, 4, W);
+  for (uint8_t i = 0; i < LIST_ROWS; i++)
+  {
+    uint8_t row = (uint8_t)(first + i);
+    int16_t y = (int16_t)(top + i * pitch);
+    const char *val = NULL;
+    if (row >= SOUND_ROWS) { break; }
+    if (row == 0U)
+    {
+      icon_speaker(c, 12, (int16_t)(y + 7), (uint8_t)(s->snd_volume), GFX_INVERT);
+      (void)gfx_text(c, 24, (int16_t)(y + 1), &FONT_MEDIUM, "Volume", GFX_INVERT);
+      val = vol_names[s->snd_volume % VOL_COUNT];
+    }
+    else if (row == 1U)
+    {
+      gfx_bitmap(c, 7, (int16_t)(y + 4), &k_note, GFX_INVERT, false);
+      (void)gfx_text(c, 24, (int16_t)(y + 1), &FONT_MEDIUM, "Clicks", GFX_INVERT);
+      val = s->snd_click ? "On" : "Off";
+    }
+    else
+    {
+      gfx_bitmap(c, 7, (int16_t)(y + 4), &k_back, GFX_INVERT, false);
+      (void)gfx_text(c, 24, (int16_t)(y + 1), &FONT_MEDIUM, "Back", GFX_INVERT);
+    }
+    if (val != NULL) { (void)gfx_text(c, (int16_t)(122 - gfx_text_width(&FONT_MEDIUM, val)), (int16_t)(y + 1), &FONT_MEDIUM, val, GFX_INVERT); }
+  }
+  if (first > 0) { gfx_pixel(c, 126, top - 2, W); }
+  if (first + (int16_t)LIST_ROWS < (int16_t)SOUND_ROWS) { gfx_pixel(c, 126, (int16_t)(top + LIST_ROWS * pitch), W); }
+  draw_hints(c, "next", (s->list_sel == SOUND_ROWS - 1U) ? "back" : "change");
+}
+
 static void draw_low_notice(const Ui *u, Canvas *c, uint32_t now)
 {
   (void)gfx_text_center(c, 64, 2, &FONT_MEDIUM, "Low battery", W);
@@ -958,6 +1053,7 @@ static void draw_screen(const Ui *u, const UiEnv *env, Canvas *c, uint8_t scr, u
     case UI_SCR_MUSIC:         draw_status(c, env, "Music", now); draw_music(s, c, now); break;
     case UI_SCR_PLAYING:       draw_playing(u, s, c, now); break;
     case UI_SCR_BRIGHTNESS:    draw_status(c, env, "Brightness", now); draw_brightness(s, env, c); break;
+    case UI_SCR_SOUND:         draw_status(c, env, "Sound", now); draw_sound(s, c, now); break;
     case UI_SCR_LOW_NOTICE:    draw_low_notice(u, c, now); break;
     case UI_SCR_EMPTY_ICON:    draw_empty_icon(c); break;
     case UI_SCR_PLEASE_CHARGE: draw_please_charge(u, c, now); break;

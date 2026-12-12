@@ -6,10 +6,21 @@ application built on top of the bring-up drivers in `src/` and `inc/`.
 ```sh
 make test               # host unit tests (any gcc on the PC)
 make test FILTER=clock  # only tests whose name contains "clock"
-make app                # build/app/frog.hex for the board
-make flash-app
+make app                # build/app/frog.hex for the board, with the UART log
+make app LOG=0          # production: build/app_nolog/frog.hex, no UART log
+make flash-app          # (LOG=0 works here and for settime too)
 make settime             # RTC := NTP time in Georgia (UTC+4), over SWD
 ```
+
+UART log (CON5 pin 1 = PA10, pin 2 = GND; 115200 8N1, 3.0 V logic): boot and
+wake cause, settings, the RTC time and battery once a second with the screen
+and idle time, every button, screen change and power decision, and the sleep.
+It is `APP_LOG()` in `hw/app_log.h`, switched by `CFG_UART_LOG` in `config.h`.
+
+Sound menu (Menu > Sound): Volume Low / Medium / High sets the buzzer PWM duty
+(`CFG_VOL_SHIFT_*`, plays a giggle sample), Clicks On / Off mutes the button
+clicks and the boop giggle. Songs and the show always play. Both are saved
+with the other settings.
 
 ## Rules
 

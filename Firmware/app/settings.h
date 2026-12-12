@@ -20,7 +20,10 @@
 #include <stdbool.h>
 
 /* EEPROM layout (user EEPROM, from SETTINGS_EE_ADDR):
- *   +0 version (SETTINGS_VERSION)  +1 brightness  +2 flags (bit0 click)
+ *   +0 version (SETTINGS_VERSION)  +1 brightness
+ *   +2 flags: bit0 click (interaction sounds), bits 1..2 volume code
+ *      (0 = medium, 1 = high, 2 = low, so blocks saved before the volume
+ *      existed read as medium; 3 is invalid)
  *   +3 CRC-8 (poly 0x07, init 0xFF) over +0..+2
  * User RAM holds each value bit-inverted, so the 00h the RV-3028 puts there
  * after losing power reads back as 0xFF = unknown. */
@@ -28,6 +31,8 @@
 #define SETTINGS_EE_SIZE      4U
 #define SETTINGS_VERSION      0x01U
 #define SETTINGS_FLAG_CLICK   0x01U
+#define SETTINGS_VOL_SHIFT    1U
+#define SETTINGS_VOL_MASK     0x06U
 #define SETTINGS_KNOWN_EE     0x01U
 #define SETTINGS_KNOWN_RAM0   0x02U
 #define SETTINGS_KNOWN_RAM1   0x04U
@@ -40,10 +45,19 @@ typedef enum
   BRIGHT_COUNT,
 } Brightness;
 
+typedef enum
+{
+  VOL_LOW = 0,
+  VOL_MEDIUM,
+  VOL_HIGH,
+  VOL_COUNT,
+} Volume;
+
 typedef struct
 {
   Brightness brightness;      /* EEPROM */
-  bool       click_sound;     /* EEPROM: 2 ms tick on each press */
+  bool       click_sound;     /* EEPROM: interaction sounds (press click, boop giggle) */
+  Volume     volume;          /* EEPROM: buzzer loudness for everything */
   uint8_t    battery_saved;   /* user RAM 0: batt_saved(), 0xFF = unknown */
   uint8_t    last_xmas_song;  /* user RAM 1: index, so New Year never repeats */
   struct

@@ -59,6 +59,7 @@ const NvPort   *hw_nv_port(void);
 
 /* hw_tone.c */
 const TonePort *hw_tone_port(void);
+void hw_tone_volume(Volume v);   /* buzzer PWM duty, CFG_VOL_SHIFT_* */
 
 /* hw_display.c */
 const DisplayPort *hw_display_port(void);

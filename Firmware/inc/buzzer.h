@@ -14,6 +14,9 @@
 void buzzer_init(void);
 void buzzer_on(uint32_t freq_hz);
 void buzzer_off(void);
+/* Loudness: the PWM high time is the period >> shift (1 = 50 %, the loudest;
+ * each step halves it). Applies from the next tone. */
+void buzzer_set_duty_shift(uint8_t shift);
 /* Non-blocking: sounds for `ms` (whole PWM periods) and stops by itself in
  * the TIM2 interrupt. buzzer_on/off cancel it. */
 void buzzer_burst(uint32_t freq_hz, uint32_t ms);
