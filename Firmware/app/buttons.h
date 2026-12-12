@@ -12,6 +12,13 @@
  *   both held   -> BTN_SECRET    (fires once after CFG_SECRET_HOLD_MS; nothing
  *                                 else fires for a press that is part of it)
  * The BTN1 press that woke the device is swallowed until it is released.
+ *
+ * Debounce: a level change counts once the raw level has stayed changed for
+ * CFG_DEBOUNCE_MS (two frames at 30 fps). Gesture times run from the first
+ * raw sample of the change, so a long press is 0.8 s of finger, not 0.8 s
+ * plus the debounce.
+ * A BTN1 long press (BACK) fires only while BTN2 is up; once both buttons
+ * are down at the same time, nothing but SECRET fires until both are up.
  */
 #ifndef APP_BUTTONS_H
 #define APP_BUTTONS_H
@@ -28,9 +35,27 @@ typedef enum
   BTN_SECRET,
 } ButtonEvent;
 
+/* One debounced button. Private to buttons.c. */
 typedef struct
 {
-  uint32_t priv[8];   /* debounce and timing state, owned by buttons.c */
+  bool     stable;      /* debounced level, true = pressed */
+  bool     changing;    /* raw level differs from `stable` since `change_ms` */
+  uint32_t change_ms;   /* first sample of the pending change */
+  uint32_t down_ms;     /* when the current press started (raw edge) */
+} ButtonDebounce;
+
+typedef struct
+{
+  struct
+  {
+    ButtonDebounce b1, b2;
+    bool        b1_ignore;      /* the press that woke us, until released */
+    bool        b1_long_fired;  /* BACK already sent for this press */
+    bool        combo;          /* both were down: no NEXT/BACK/OK until both up */
+    bool        secret_fired;
+    uint32_t    both_ms;        /* when both became down */
+    ButtonEvent pending;        /* second event of a frame, sent next call */
+  } priv;
 } Buttons;
 
 /* btn1_held_at_wake: BTN1 is down at boot (it woke us): ignore that press. */

@@ -1,14 +1,50 @@
 /**
  * @file    power_policy.c
- * @brief   See power_policy.h. STUB: power, input and persistence workstream.
+ * @brief   See power_policy.h.
  */
 #include "power_policy.h"
 #include "config.h"
 
-void        pp_init(PowerPolicy *p, uint32_t now_ms)     { p->last_activity_ms = now_ms; p->charge_screen_sent = false; }
-void        pp_activity(PowerPolicy *p, uint32_t now_ms) { p->last_activity_ms = now_ms; p->charge_screen_sent = false; }
-uint32_t    pp_timeout_ms(BattState s)                   { (void)s; return CFG_IDLE_SLEEP_MS; }
+void pp_init(PowerPolicy *p, uint32_t now_ms)
+{
+  pp_activity(p, now_ms);
+}
+
+void pp_activity(PowerPolicy *p, uint32_t now_ms)
+{
+  p->last_activity_ms   = now_ms;
+  p->charge_screen_sent = false;
+  p->goodnight_sent     = false;
+  p->empty_sent         = false;
+}
+
+uint32_t pp_timeout_ms(BattState s)
+{
+  return (s == BATT_LOW) ? CFG_IDLE_SLEEP_LOW_MS : CFG_IDLE_SLEEP_MS;
+}
+
 PowerAction pp_update(PowerPolicy *p, uint32_t now_ms, BattState s, bool busy)
 {
-  (void)p; (void)now_ms; (void)s; (void)busy; return PP_STAY;
+  uint32_t idle;
+
+  if (s == BATT_EMPTY)
+  {
+    if (p->empty_sent) { return PP_STAY; }
+    p->empty_sent = true;
+    return PP_EMPTY_SHUTDOWN;
+  }
+
+  if (busy) { p->last_activity_ms = now_ms; return PP_STAY; }
+  idle = (uint32_t)(now_ms - p->last_activity_ms);
+
+  if ((s == BATT_CHARGING) || (s == BATT_FULL))
+  {
+    if (p->charge_screen_sent || (idle < CFG_CHARGE_SCREEN_MS)) { return PP_STAY; }
+    p->charge_screen_sent = true;
+    return PP_CHARGE_SCREEN;
+  }
+
+  if (p->goodnight_sent || (idle < pp_timeout_ms(s))) { return PP_STAY; }
+  p->goodnight_sent = true;
+  return PP_GOODNIGHT;
 }
