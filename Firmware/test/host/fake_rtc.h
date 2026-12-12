@@ -10,8 +10,10 @@
  *   - the date alarm compares date, hour and minute, NOT the month. AF is
  *     set on the tick into a matching minute (second 00), so an alarm armed
  *     during its own minute does not fire until the next match.
- *   - the 1 Hz one-shot countdown ticks on the same second ticks, so its
- *     first period is shorter than a second: N fires after (N-1, N] s.
+ *   - the 1 Hz one-shot countdown: its first period is shorter than a
+ *     second, so N fires after (N-1, N] s. By default its clock ticks with
+ *     the seconds; timer_tick_offset_ms moves its ticks within the second
+ *     (the manual does not promise they line up).
  *   - INT is low while (AF and AIE) or (TF and TIE).
  *   - a power loss resets the time to 2000-01-01, sets PORF and clears the
  *     alarm and timer setup.
@@ -45,7 +47,9 @@ typedef struct
   AlarmPlan alarm;
   bool     timer_on;
   bool     tie;
-  uint16_t timer_left;    /* ticks to go */
+  uint32_t timer_ms_left; /* real time until the countdown fires */
+  uint16_t timer_tick_offset_ms; /* where the 1 Hz timer clock ticks within a
+                                  * second: 0 = on the seconds tick (default) */
 
   int      fail_next;     /* the next N port calls fail */
   bool     dead;          /* every port call fails */

@@ -131,7 +131,7 @@ TEST(clock_arm_untrusted_disables_the_alarm)
   CHECK_EQ_INT(0, clock_arm_for_sleep(&c, true));       /* the USB poll still works */
   CHECK(!f.alarm_on);
   CHECK(f.timer_on && f.tie);
-  CHECK_EQ_INT(CFG_EMPTY_POLL_S, f.timer_left);
+  CHECK(f.timer_ms_left > (CFG_EMPTY_POLL_S - 1U) * 1000U && f.timer_ms_left <= CFG_EMPTY_POLL_S * 1000U);
 }
 
 TEST(clock_arm_releases_int_and_stops_stale_countdown)
@@ -268,7 +268,9 @@ TEST(clock_late_alarm_wake_outside_grace_is_not_an_event)
 TEST(clock_sleeping_just_before_midnight_never_misses)
 {
   static const uint16_t latency[] = { 0U, 1U, 7U, 50U, 180U };
+  static const uint16_t tick_offset[] = { 0U, 1U, 500U, 999U };
   int cases = 0;
+  for (unsigned ti = 0; ti < sizeof(tick_offset) / sizeof(tick_offset[0]); ti++)
   for (unsigned li = 0; li < sizeof(latency) / sizeof(latency[0]); li++)
   {
     for (int before = 1; before <= 70; before++)
@@ -281,6 +283,7 @@ TEST(clock_sleeping_just_before_midnight_never_misses)
         REQUIRE(dt_add_seconds(&t, -before));
         boot(&t);
         f.phase_ms = phase;
+        f.timer_tick_offset_ms = tick_offset[ti];
         f.ms_per_call = latency[li];
         (void)clock_refresh(&c);
         REQUIRE(clock_is_trusted(&c));
@@ -307,7 +310,7 @@ TEST(clock_sleeping_just_before_midnight_never_misses)
       }
     }
   }
-  CHECK_EQ_INT(5 * 70 * 8, cases);
+  CHECK_EQ_INT(4 * 5 * 70 * 8, cases);
 }
 
 /* ------------------------------------------------------------ awake at midnight */
@@ -455,4 +458,26 @@ TEST(clock_adjust_minutes)
   }
   f.dead = true;
   CHECK_EQ_INT(CLOCK_ERR_BUS, clock_adjust_minutes(&c, 1));
+}
+
+TEST(clock_arm_with_porf_but_plausible_registers_disables_the_alarm)
+{
+  DateTime t = mk(2026, 12, 20, 10, 0, 0);
+  boot(&t);
+  f.flags |= RTC_FLAG_PORF;                 /* time lost, registers look fine */
+  f.alarm_on = true; f.aie = true;
+  CHECK_EQ_INT(CLOCK_ERR_POWER_LOST, clock_refresh(&c));
+  CHECK_EQ_INT(0, clock_arm_for_sleep(&c, false));
+  CHECK(!f.alarm_on && !f.aie);
+}
+
+TEST(clock_event_began_needs_the_event_day)
+{
+  DateTime t = mk(2026, 12, 23, 23, 59, 59), later = mk(2026, 12, 25, 0, 0, 5);
+  EventKind k;
+  boot(&t);
+  (void)clock_refresh(&c);
+  fake_rtc_set_now(&f, &later, 0U);         /* the time jumped behind our back */
+  CHECK_EQ_INT(CLOCK_OK, clock_refresh(&c));
+  CHECK(!clock_event_began(&c, &k));
 }

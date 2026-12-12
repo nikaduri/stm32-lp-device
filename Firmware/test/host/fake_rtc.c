@@ -65,11 +65,6 @@ static uint32_t next_alarm_match(const FakeRtc *f)
 static void tick(FakeRtc *f)
 {
   f->secs++;
-  if (f->timer_on)
-  {
-    f->timer_left--;
-    if (f->timer_left == 0U) { f->flags |= RTC_FLAG_TF; f->n_tf++; f->timer_on = false; }
-  }
   if (f->alarm_on && ((f->secs % 60U) == 0U))
   {
     DateTime t;
@@ -87,20 +82,27 @@ void fake_rtc_advance_ms(FakeRtc *f, uint64_t ms)
   f->elapsed_ms += ms;
   while (ms > 0U)
   {
-    uint64_t to_tick = 1000U - f->phase_ms;
-    if (ms < to_tick) { f->phase_ms = (uint16_t)(f->phase_ms + ms); return; }
-    ms -= to_tick;
-    f->phase_ms = 0U;
-    tick(f);
-    if (ms >= 2000U)
+    uint64_t step = 1000U - f->phase_ms;
+    if (ms < step) { step = ms; }
+    if (f->timer_on && (f->timer_ms_left < step)) { step = f->timer_ms_left; }
+    f->phase_ms = (uint16_t)(f->phase_ms + step);
+    ms -= step;
+    if (f->timer_on)
+    {
+      f->timer_ms_left -= (uint32_t)step;
+      if (f->timer_ms_left == 0U) { f->flags |= RTC_FLAG_TF; f->n_tf++; f->timer_on = false; }
+    }
+    if (f->phase_ms == 1000U) { f->phase_ms = 0U; tick(f); }
+
+    if ((f->phase_ms == 0U) && (ms >= 2000U))
     {
       /* Jump over whole seconds in which nothing can happen. */
       uint64_t k = ms / 1000U - 1U;
       uint32_t a = next_alarm_match(f);
-      if (f->timer_on && (k > (uint64_t)f->timer_left - 1U)) { k = (uint64_t)f->timer_left - 1U; }
+      if (f->timer_on && (k > (uint64_t)(f->timer_ms_left - 1U) / 1000U)) { k = (f->timer_ms_left - 1U) / 1000U; }
       if ((a != UINT32_MAX) && (k > (uint64_t)(a - f->secs - 1U))) { k = a - f->secs - 1U; }
       f->secs += (uint32_t)k;
-      if (f->timer_on) { f->timer_left = (uint16_t)(f->timer_left - k); }
+      if (f->timer_on) { f->timer_ms_left -= (uint32_t)(k * 1000U); }
       ms -= k * 1000U;
     }
   }
@@ -118,11 +120,7 @@ bool fake_rtc_sleep_until_int(FakeRtc *f, uint64_t max_ms)
     uint64_t step = max_ms, to_tick = 1000U - f->phase_ms;
     uint32_t a = (f->aie) ? next_alarm_match(f) : UINT32_MAX;
     if (max_ms == 0U) { return false; }
-    if (f->timer_on && f->tie)
-    {
-      uint64_t t = to_tick + (uint64_t)(f->timer_left - 1U) * 1000U;
-      if (t < step) { step = t; }
-    }
+    if (f->timer_on && f->tie && (f->timer_ms_left < step)) { step = f->timer_ms_left; }
     if (a != UINT32_MAX)
     {
       uint64_t t = to_tick + (uint64_t)(a - f->secs - 1U) * 1000U;
@@ -138,7 +136,7 @@ void fake_rtc_power_loss(FakeRtc *f)
 {
   f->secs = 0U; f->phase_ms = 0U; f->raw_on = false;
   f->flags = RTC_FLAG_PORF;
-  f->alarm_on = false; f->aie = false; f->timer_on = false; f->tie = false; f->timer_left = 0U;
+  f->alarm_on = false; f->aie = false; f->timer_on = false; f->tie = false; f->timer_ms_left = 0U;
 }
 
 void fake_rtc_now(const FakeRtc *f, DateTime *out) { fake_rtc_date_of(f->secs, out); }
@@ -223,7 +221,12 @@ static int p_start_countdown(void *ctx, uint16_t seconds)
   if ((seconds == 0U) || (seconds > 4095U)) { return -4; }
   f->n_start_cd++;
   f->flags = (uint8_t)(f->flags & ~RTC_FLAG_TF);
-  f->timer_left = seconds; f->timer_on = true; f->tie = true;
+  {
+    uint32_t first = (uint32_t)((f->timer_tick_offset_ms + 1000U - f->phase_ms) % 1000U);
+    if (first == 0U) { first = 1000U; }
+    f->timer_ms_left = first + ((uint32_t)seconds - 1U) * 1000U;
+  }
+  f->timer_on = true; f->tie = true;
   return 0;
 }
 
